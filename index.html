@@ -178,6 +178,7 @@
 
       <section id="tab-settings" class="tab-panel">
         <h2>Settings</h2>
+        <button type="button" id="whatsNewLink" class="link-btn whats-new-link">✨ What's new</button>
 
         <div class="card">
           <h3>Profile</h3>
@@ -207,7 +208,7 @@
           </div>
         </div>
 
-        <div class="card">
+        <div class="card" id="yearCard">
           <h3>Year</h3>
           <p class="muted">Sets what counts as "this year" for year-to-date, year goals and the Pay history tab.</p>
           <label class="stacked-label">Year type
@@ -380,6 +381,21 @@
     </div>
   </div>
 
+  <div id="whatsNewModal" class="modal-overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="whatsNewTitle"></h3>
+        <button type="button" class="icon-btn" aria-label="Close" onclick="WhatsNew.close()">&times;</button>
+      </div>
+      <ul id="whatsNewList" class="whats-new-list"></ul>
+      <div class="whats-new-actions">
+        <button type="button" id="whatsNewAction" class="primary-btn"></button>
+        <button type="button" id="whatsNewGotIt" class="secondary-btn">Got it</button>
+        <button type="button" id="whatsNewNever" class="link-btn">Don't show this again</button>
+      </div>
+    </div>
+  </div>
+
   <div id="authModal" class="modal-overlay open">
     <div class="modal">
       <div class="modal-header">
@@ -405,6 +421,7 @@
   <script src="js/auth.js"></script>
   <script src="js/calendar.js"></script>
   <script src="js/celebrate.js"></script>
+  <script src="js/whats-new.js"></script>
   <script src="js/dashboard.js"></script>
   <script src="js/paychecks.js"></script>
   <script src="js/stats.js"></script>

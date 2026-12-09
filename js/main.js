@@ -42,6 +42,7 @@ function startApp() {
   ManualEntry.init();
   Chat.init();
   Settings.init();
+  WhatsNew.init();
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
