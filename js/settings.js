@@ -35,16 +35,16 @@ const Settings = {
       ManualEntry.refreshDateStrip();
     });
 
-    // Year type (calendar vs custom first/last day) — see yearBounds().
+    // Year type (pay-period year with optional first/last day vs calendar) — see yearBounds().
     const yearMode = document.getElementById('yearMode');
     const yearStartInput = document.getElementById('yearStartInput');
     const yearEndInput = document.getElementById('yearEndInput');
-    yearMode.value = settings.yearMode || 'calendar';
+    yearMode.value = settings.yearMode || 'custom';
     yearStartInput.value = settings.yearStart || '';
     yearEndInput.value = settings.yearEnd || '';
     const refreshYearUI = () => {
       document.getElementById('customYearFields').style.display =
-        yearMode.value === 'custom' ? '' : 'none';
+        yearMode.value === 'calendar' ? 'none' : '';
       const { start, end } = yearBounds();
       document.getElementById('yearRangeNote').textContent =
         `Current year: ${fmtDateHuman(start, true)} – ${fmtDateHuman(end, true)}.`;

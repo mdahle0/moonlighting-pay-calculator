@@ -13,11 +13,11 @@ const RELEASES = [
     items: [
       '<b>Pay history</b> and <b>Stats</b> tabs: gross per paycheck (editable), pace, averages and breakdowns.',
       '<b>Goal bars show your pace by color</b>, with an optional automatic pay period goal based on your Year goal.',
-      '<b>Custom year</b> setting for the new-year rollover: the last pay period of 2026 ends 12/12, and everything after counts toward 2027.',
+      '<b>Pay-period year</b> is now the default: pay counts toward the year it is paid in, so the last pay period of 2026 ends 12/12 and everything after counts toward 2027. You can switch to a calendar year in Settings.',
       '<b>Vacation days</b> and <b>federal holidays</b> are left out of your pace.',
       'Take-home estimate, a year-end projection, and fireworks and confetti when you hit a goal.'
     ],
-    action: { label: 'Set up your year', tab: 'settings', scrollTo: 'yearCard' }
+    action: { label: 'Check your year', tab: 'settings', scrollTo: 'yearCard' }
   }
 ];
 

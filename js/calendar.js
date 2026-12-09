@@ -314,13 +314,13 @@ function startOfMonthISO() {
 }
 
 // ---- The "year" for Year-to-date, year goals and the Pay history tab ----
-// Settings > Year: either the calendar year (Jan 1 - Dec 31) or a custom year
+// Settings > Year: either the calendar year (Jan 1 - Dec 31) or a pay-period year
 // that follows the pay schedule. Pay is credited to the year it is *paid* in,
 // and payday is the Friday after a pay period ends — so the period ending
 // Sat 12/26/2026 (paid Fri 1/1/2027) counts as 2027 income, and 2026's last
-// period is the one ending 12/12 (paid 12/18). A custom year's first/last day
+// period is the one ending 12/12 (paid 12/18). A pay-period year's first/last day
 // can be typed in; whatever is left blank is predicted from the pay periods.
-// Dashboard.rolloverYear() advances a custom year automatically once it ends.
+// Dashboard.rolloverYear() advances a pay-period year automatically once it ends.
 
 // The pay-schedule year containing refISO: every pay period whose payday falls
 // in the same calendar year as the period containing refISO's payday. Returns
@@ -367,7 +367,7 @@ function resolveYear(start, end, refISO) {
 function yearBounds(refISO) {
   const settings = Store.getSettings();
   const ref = refISO || todayISO();
-  if (settings.yearMode === 'custom') {
+  if (settings.yearMode !== 'calendar') {
     return resolveYear(settings.yearStart, settings.yearEnd, ref);
   }
   const y = ref.slice(0, 4);
@@ -416,7 +416,7 @@ function availableDays(startISO, endISO, weekdaysOnly) {
 }
 
 // The year's final pay period: the last one whose payday still falls in the
-// year (the one ending on the year's last day for a custom year, or the last
+// year (the one ending on the year's last day for a pay-period year, or the last
 // period that ends by Dec 31 for a calendar year). Its Friday payday is the
 // year's last paycheck. Returns { start, end, payday, year }.
 function finalPeriodOfYear(refISO) {

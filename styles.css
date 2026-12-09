@@ -93,7 +93,7 @@ h3 { font-size: 15px; font-weight: 600; margin: 0 0 8px; }
 #tabbar {
   display: flex;
   gap: 4px;
-  padding: max(12px, env(safe-area-inset-top)) 16px 0;
+  padding: max(22px, calc(env(safe-area-inset-top) + 10px)) 16px 6px;
   position: sticky;
   top: 0;
   background: var(--bg);
@@ -101,18 +101,16 @@ h3 { font-size: 15px; font-weight: 600; margin: 0 0 8px; }
 }
 
 .theme-toggle {
-  position: fixed;
-  top: max(12px, env(safe-area-inset-top));
-  right: 16px;
-  width: 36px;
-  height: 36px;
+  flex-shrink: 0;
+  margin-left: auto;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
-  font-size: 17px;
+  font-size: 16px;
   cursor: pointer;
-  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -121,19 +119,19 @@ h3 { font-size: 15px; font-weight: 600; margin: 0 0 8px; }
 .tab-btn {
   flex: 1;
   padding: 10px;
-  border: none;
-  background: transparent;
-  color: var(--muted);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
   font-size: 13px;
   font-weight: 600;
   border-radius: 10px;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
-.tab-btn.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.tab-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
+.profile-row { display: flex; align-items: center; padding: 2px 16px 0; min-height: 36px; }
 .profile-header {
-  padding: 10px 16px 0;
   font-size: 13px;
   font-weight: 600;
   color: var(--muted);
@@ -159,11 +157,11 @@ main { flex: 1; padding: 10px 16px 16px; }
 .dashboard-card {
   background: var(--surface);
   border-radius: var(--radius);
-  padding: 10px 14px;
-  margin-bottom: 10px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
   border: 1px solid var(--border);
 }
-.dash-payday-row { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; gap: 2px 8px; }
+.dash-payday-row { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px; gap: 2px 8px; }
 .dash-payday-row .period-label { white-space: nowrap; }
 .period-label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
 .dash-payday-amt { font-size: 15px; font-weight: 700; color: var(--accent); white-space: nowrap; flex-shrink: 0; }
@@ -171,7 +169,7 @@ main { flex: 1; padding: 10px 16px 16px; }
 .breakdown-row { display: flex; justify-content: space-between; font-size: 12px; padding: 2px 0; color: var(--muted); }
 .breakdown-row span:last-child { color: var(--text); font-weight: 500; }
 
-.goals-row { display: flex; gap: 12px; margin-top: 8px; }
+.goals-row { display: flex; gap: 12px; margin-top: 6px; }
 .goal-bar-row { flex: 1 1 0; min-width: 0; }
 .goal-bar-label { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .goal-bar-amts { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 3px; }
@@ -197,7 +195,7 @@ main { flex: 1; padding: 10px 16px 16px; }
   flex: 1;
   background: var(--surface);
   border-radius: var(--radius);
-  padding: 10px 12px;
+  padding: 6px 10px;
   border: 1px solid var(--border);
 }
 .stat-total { font-size: 17px; font-weight: 700; margin-top: 1px; }
@@ -545,7 +543,8 @@ hr { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
 }
 
 /* Take-home estimate under the next paycheck (Dashboard) */
-.dash-takehome { font-size: 12px; color: var(--muted); text-align: right; margin: -4px 0 8px; }
+.dash-sub-row { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin: -2px 0 6px; }
+.dash-takehome { font-size: 12px; color: var(--muted); margin-left: auto; white-space: nowrap; }
 
 /* Settings: labels that sit outside a .form-row */
 .stacked-label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
@@ -594,13 +593,17 @@ hr { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
   .day-amt { font-size: 9px; }
 }
 
-/* Phones: five tabs plus the floating light/dark button share one row. */
+/* Phones: five tabs share one full-width row (the light/dark button now sits
+   on the "Hi, name" line below). */
 @media (max-width: 430px) {
-  #tabbar { padding-right: 58px; gap: 2px; }
-  .tab-btn { padding: 10px 0; font-size: 11px; white-space: nowrap; }
+  #tabbar { gap: 2px; }
+  .tab-btn { padding: 13px 0; font-size: 12px; white-space: nowrap; }
 }
-@media (max-width: 340px) {
-  .tab-btn { font-size: 9.5px; }
+@media (max-width: 360px) {
+  .tab-btn { font-size: 11px; }
+}
+@media (max-width: 330px) {
+  .tab-btn { font-size: 10px; }
 }
 
 /* Settings > Vacation */
@@ -641,7 +644,7 @@ input:disabled::placeholder { color: var(--muted); }
   border-left: 3px solid #e6b422; background: var(--surface); border-radius: 6px;
 }
 .final-period-note b { color: var(--text); }
-.dash-final { font-size: 12px; font-weight: 600; color: #e6b422; margin-bottom: 4px; }
+.dash-final { font-size: 12px; font-weight: 600; color: #e6b422; white-space: nowrap; }
 
 /* Stats tab */
 .stat-line { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; padding: 4px 0; }
