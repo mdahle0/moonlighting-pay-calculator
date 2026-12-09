@@ -1,5 +1,7 @@
 /* Dark is the default regardless of OS preference; the toggle switches to light. */
 :root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
   --bg: #1c1c1e;
   --surface: #2c2c2e;
   --border: #3a3a3c;
@@ -101,10 +103,16 @@ h3 { font-size: 15px; font-weight: 600; margin: 0 0 8px; }
 }
 
 .theme-toggle {
-  flex-shrink: 0;
-  margin-left: auto;
-  width: 30px;
-  height: 30px;
+  /* Floats in the bottom-right corner on every tab. Below the pop-up windows
+     (z-index 20) so it never covers one. */
+  position: fixed;
+  right: 10px;
+  bottom: calc(var(--safe-bottom, 0px) + 12px);
+  z-index: 15;
+  opacity: 0.9;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -137,7 +145,8 @@ h3 { font-size: 15px; font-weight: 600; margin: 0 0 8px; }
   color: var(--muted);
 }
 
-main { flex: 1; padding: 10px 16px 16px; }
+/* Extra room at the bottom so the floating light/dark button never sits over the last rows. */
+main { flex: 1; padding: 10px 16px calc(var(--safe-bottom, 0px) + 64px); }
 
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
@@ -452,7 +461,10 @@ textarea { resize: vertical; width: 100%; }
   position: fixed; inset: 0;
   background: rgba(0,0,0,0.35);
   align-items: center; justify-content: center;
-  padding: 20px;
+  /* Keep windows clear of the notch/Dynamic Island and the home bar. iOS blurs
+     content at the very top and bottom edges of the screen, which made a
+     window's title and close button hard to read and tap. */
+  padding: calc(var(--safe-top, 0px) + 28px) 20px calc(var(--safe-bottom, 0px) + 20px);
   z-index: 20;
 }
 .modal-overlay.open { display: flex; }
@@ -677,12 +689,28 @@ input:disabled::placeholder { color: var(--muted); }
 .whats-new-actions .link-btn { align-self: center; font-size: 13px; padding: 8px; }
 
 /* Calendar day editor window */
-.modal.day-editor { max-width: 520px; max-height: 92vh; padding: 14px; }
+.modal.day-editor { max-width: 520px; max-height: 100%; padding: 0 14px 14px; }
 .day-editor .card { margin-bottom: 10px; }
 .day-editor-done { width: 100%; margin-top: 4px; }
 
 /* Collapsible hub: tap the payday line */
-.dash-payday-row { cursor: pointer; -webkit-tap-highlight-color: transparent; padding: 6px 0; margin-top: -6px; }
-.dash-chevron { display: inline-block; width: 0; height: 0; margin-right: 6px; vertical-align: 1px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid var(--accent); transition: transform 0.15s; }
+.dash-payday-row { position: relative; cursor: pointer; -webkit-tap-highlight-color: transparent; padding: 6px 22px 6px 0; margin-top: -6px; }
+.dash-chevron { position: absolute; right: 2px; top: 50%; margin-top: -3px; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid var(--accent); transition: transform 0.15s; }
 .dashboard-card.collapsed .dash-chevron { transform: rotate(-90deg); }
 .dashboard-card.collapsed .dash-payday-row { margin-bottom: -6px; }
+
+/* Day editor: title/close stay at the top and Done at the bottom while the grid scrolls */
+.day-editor .modal-header {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--surface);
+  margin: 0 -14px 6px; padding: 14px 14px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.day-editor .icon-btn { min-width: 44px; min-height: 44px; }
+.day-editor-done { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -8px 8px -4px var(--surface); }
+
+/* Collapsed hub also hides the "Hi, name" line on the two tabs that show the
+   hub; it's back on every other tab. (The light/dark button floats, so it is
+   unaffected.) */
+body.hub-collapsed[data-tab="calendar"] .profile-row,
+body.hub-collapsed[data-tab="log"] .profile-row { display: none; }
