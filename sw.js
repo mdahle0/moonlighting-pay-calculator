@@ -1,4 +1,4 @@
-const CACHE_NAME = 'moonlighting-v21';
+const CACHE_NAME = 'moonlighting-v42';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -9,6 +9,9 @@ const PRECACHE_URLS = [
   './js/auth.js',
   './js/calendar.js',
   './js/dashboard.js',
+  './js/paychecks.js',
+  './js/stats.js',
+  './js/celebrate.js',
   './js/manual-entry.js',
   './js/local-parser.js',
   './js/chat.js',
@@ -39,7 +42,6 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  if (event.request.url.includes('api.anthropic.com')) return;
   if (event.request.url.includes('.supabase.co')) return;
 
   event.respondWith(

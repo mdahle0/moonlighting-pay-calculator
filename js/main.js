@@ -36,7 +36,9 @@ function startApp() {
     });
   });
 
+  Dashboard.rolloverYear();
   Calendar.init();
+  Paychecks.init();
   ManualEntry.init();
   Chat.init();
   Settings.init();

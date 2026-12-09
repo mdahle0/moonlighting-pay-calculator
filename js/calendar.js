@@ -24,6 +24,9 @@ const Calendar = {
     Dashboard.render();
     this.renderMonth();
     this.renderSecondaryStats();
+    this.renderOutlook();
+    Paychecks.render();
+    Stats.render();
   },
 
   // Month-to-date is purely what's logged in the app this calendar month.
@@ -43,7 +46,7 @@ const Calendar = {
     const compareEl = document.getElementById('yearCompare');
     if (lastYearTotal > 0) {
       const ytdTotal = Dashboard.computeYTD();
-      const paceTarget = lastYearTotal * monthsElapsedFraction();
+      const paceTarget = lastYearTotal * yearElapsedFraction();
       const diff = ytdTotal - paceTarget;
       const pct = paceTarget > 0 ? (Math.abs(diff) / paceTarget) * 100 : 0;
       const aheadBehind = diff >= 0 ? 'ahead of' : 'behind';
@@ -54,6 +57,28 @@ const Calendar = {
       compareEl.textContent = 'Enter last year\'s total in Settings to see a pace comparison.';
       compareEl.className = 'compare-line';
     }
+  },
+
+  // "Year outlook": the year-end total you're headed for at your current pace.
+  renderOutlook() {
+    const el = document.getElementById('outlookBody');
+    const p = Dashboard.projectYear();
+    if (!p) {
+      el.innerHTML = '<p class="muted">Your projection appears after the first month of the year.</p>';
+      return;
+    }
+    const settings = Store.getSettings();
+    const yearGoal = (settings.goals || []).find(g => g.type === 'year' && g.amount > 0);
+    const compare = (label, target) => {
+      const diff = p.projected - target;
+      const pct = Math.abs(diff) / target * 100;
+      return `<div class="outlook-line ${diff >= 0 ? 'ahead' : 'behind'}"><span>${label}</span><span class="money">${fmtWhole(Math.abs(diff))} ${diff >= 0 ? 'above' : 'below'} (${pct.toFixed(1)}%)</span></div>`;
+    };
+    el.innerHTML = `
+      <div class="outlook-total money">${fmtWhole(p.projected)}</div>
+      <div class="muted">on pace for the year, at your average of ${fmtWhole(p.perDay)} per day (vacation and holidays not counted)</div>
+      ${yearGoal ? compare(`vs. ${fmtWhole(yearGoal.amount)} goal`, yearGoal.amount) : ''}
+      ${settings.previousYearTotal > 0 ? compare(`vs. last year (${fmtWhole(settings.previousYearTotal)})`, settings.previousYearTotal) : ''}`;
   },
 
   renderMonth() {
@@ -70,6 +95,9 @@ const Calendar = {
     const monthStartISO = `${y}-${String(m + 1).padStart(2, '0')}-01`;
     const monthEndISO = `${y}-${String(m + 1).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
     const paydays = paydaysInRange(monthStartISO, monthEndISO);
+    // The year's last paycheck (and its pay period) for the year(s) this month touches.
+    const finals = [finalPeriodOfYear(monthStartISO), finalPeriodOfYear(monthEndISO)];
+    const finalPayday = (iso) => finals.some(f => f.payday === iso);
     const holidays = federalHolidaysForYear(y);
 
     for (let i = 0; i < firstDay; i++) {
@@ -91,14 +119,28 @@ const Calendar = {
         : (isAltPeriod ? ' period-alt' : '');
       const cell = document.createElement('div');
       cell.className = 'day-cell' + (dateISO === todayStr ? ' today' : '') + shadeClass
-        + dayMarkerClass(dateISO, paydays, holidays);
+        + dayMarkerClass(dateISO, paydays, holidays)
+        + (finalPayday(dateISO) ? ' final-payday' : '');
       cell.innerHTML = `
         <span class="day-num">${day}</span>
-        ${dayBadgesHtml(dateISO, paydays, holidays)}
+        ${dayBadgesHtml(dateISO, paydays, holidays, finalPayday(dateISO))}
         ${total > 0 ? `<span class="day-amt money">${fmtMoney(total, true)}</span>` : ''}
       `;
-      cell.addEventListener('click', () => this.openDayModal(dateISO));
+      cell.addEventListener('click', () => {
+        // Days from a previous pay period get the same itemized grid as
+        // Log a day (steppers per exam type, per site) instead of the modal.
+        if (dateISO < currentPeriodBounds().start) ManualEntry.openDate(dateISO);
+        else this.openDayModal(dateISO);
+      });
       grid.appendChild(cell);
+    }
+
+    const note = document.getElementById('finalPeriodNote');
+    const hit = finals.find(f => f.payday >= monthStartISO && f.payday <= monthEndISO)
+      || finals.find(f => f.end >= monthStartISO && f.start <= monthEndISO);
+    note.style.display = hit ? '' : 'none';
+    if (hit) {
+      note.innerHTML = `🏁 <b>Last pay period of ${hit.year}</b>: ${fmtDateHuman(hit.start)} – ${fmtDateHuman(hit.end)}, paid ${fmtDateHuman(hit.payday)}. Anything after ${fmtDateHuman(hit.end)} counts toward ${hit.year + 1}.`;
     }
   },
 
@@ -271,17 +313,128 @@ function startOfMonthISO() {
   return isoDate(new Date(d.getFullYear(), d.getMonth(), 1));
 }
 
-function startOfYearISO() {
-  const d = new Date();
-  return isoDate(new Date(d.getFullYear(), 0, 1));
+// ---- The "year" for Year-to-date, year goals and the Pay history tab ----
+// Settings > Year: either the calendar year (Jan 1 - Dec 31) or a custom year
+// that follows the pay schedule. Pay is credited to the year it is *paid* in,
+// and payday is the Friday after a pay period ends — so the period ending
+// Sat 12/26/2026 (paid Fri 1/1/2027) counts as 2027 income, and 2026's last
+// period is the one ending 12/12 (paid 12/18). A custom year's first/last day
+// can be typed in; whatever is left blank is predicted from the pay periods.
+// Dashboard.rolloverYear() advances a custom year automatically once it ends.
+
+// The pay-schedule year containing refISO: every pay period whose payday falls
+// in the same calendar year as the period containing refISO's payday. Returns
+// { year, start, end } — start is the first day of the first such period and
+// end is the last day of the last one.
+function payYearBounds(refISO) {
+  const paydayYear = (p) => parseISO(nextFridayAfter(p.end)).getFullYear();
+  const cur = currentPeriodBounds(refISO || todayISO());
+  const year = paydayYear(cur);
+
+  let start = cur.start;
+  for (;;) {
+    const prev = currentPeriodBounds(dayBefore(start));
+    if (paydayYear(prev) !== year) break;
+    start = prev.start;
+  }
+  let end = cur.end;
+  for (;;) {
+    const next = currentPeriodBounds(dayAfter(end));
+    if (paydayYear(next) !== year) break;
+    end = next.end;
+  }
+  return { year, start, end };
 }
 
-// Fraction of the year elapsed, counting the current month proportionally
-// by day (e.g. April 30 -> 4/12, since April has 30 days and today is day 30).
-function monthsElapsedFraction() {
-  const d = new Date();
-  const daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-  return (d.getMonth() + d.getDate() / daysInMonth) / 12;
+// Resolves a custom year's (possibly blank) first/last day against the pay
+// schedule. Both blank -> the pay-schedule year containing refISO. Only the
+// first day -> the year ends with the last pay period paid in that first
+// day's pay-schedule year (start 12/13/2026 -> ends 12/25/2027). Only the last
+// day -> it starts with the first period paid in that last day's year.
+function resolveYear(start, end, refISO) {
+  let first = start, last = end;
+  if (!first && !last) {
+    const y = payYearBounds(refISO);
+    return { start: y.start, end: y.end };
+  }
+  if (!first) first = payYearBounds(last).start;
+  if (!last) last = payYearBounds(first).end;
+  if (last < first) last = payYearBounds(first).end;
+  return { start: first, end: last };
+}
+
+// Bounds of the year containing today (or refISO), per Settings > Year.
+function yearBounds(refISO) {
+  const settings = Store.getSettings();
+  const ref = refISO || todayISO();
+  if (settings.yearMode === 'custom') {
+    return resolveYear(settings.yearStart, settings.yearEnd, ref);
+  }
+  const y = ref.slice(0, 4);
+  return { start: `${y}-01-01`, end: `${y}-12-31` };
+}
+
+// The most recent pay period that has already been paid (its Friday payday is
+// today or earlier) — its last day is the natural "as of" date for a
+// year-to-date figure read off a paystub. Returns { start, end, payday }.
+function lastPaidPeriod() {
+  const todayStr = todayISO();
+  let p = currentPeriodBounds(todayStr);
+  while (nextFridayAfter(p.end) > todayStr) p = currentPeriodBounds(dayBefore(p.start));
+  return { ...p, payday: nextFridayAfter(p.end) };
+}
+
+function startOfYearISO() {
+  return yearBounds().start;
+}
+
+// True for a federal holiday (observed date, see federalHolidaysForYear). No
+// scans are read on these, so they don't count as working days. Turn off in
+// Settings > Vacation.
+function isHoliday(iso) {
+  if (Store.getSettings().skipHolidays === false) return false;
+  const y = Number(iso.slice(0, 4));
+  // Next year's New Year's Day can be observed on this year's Dec 31.
+  return !!federalHolidaysForYear(y)[iso] || !!federalHolidaysForYear(y + 1)[iso];
+}
+
+// Days in [startISO, endISO] that count toward pace: vacation days (Settings >
+// Vacation) and federal holidays are always left out, and weekends too when
+// weekdaysOnly is set.
+function availableDays(startISO, endISO, weekdaysOnly) {
+  if (endISO < startISO) return 0;
+  const vacations = Store.getSettings().vacations || [];
+  let n = 0;
+  for (let d = parseISO(startISO); isoDate(d) <= endISO; d = addCalendarDays(d, 1)) {
+    if (weekdaysOnly && (d.getDay() === 0 || d.getDay() === 6)) continue;
+    const iso = isoDate(d);
+    if (isHoliday(iso)) continue;
+    if (vacations.some(v => iso >= v.start && iso <= v.end)) continue;
+    n++;
+  }
+  return n;
+}
+
+// The year's final pay period: the last one whose payday still falls in the
+// year (the one ending on the year's last day for a custom year, or the last
+// period that ends by Dec 31 for a calendar year). Its Friday payday is the
+// year's last paycheck. Returns { start, end, payday, year }.
+function finalPeriodOfYear(refISO) {
+  const yb = yearBounds(refISO);
+  let p = currentPeriodBounds(yb.end);
+  if (p.end > yb.end) p = currentPeriodBounds(dayBefore(p.start));
+  const payday = nextFridayAfter(p.end);
+  return { ...p, payday, year: parseISO(payday).getFullYear() };
+}
+
+// Fraction of the year elapsed through today (inclusive), not counting vacation.
+function yearElapsedFraction() {
+  const { start, end } = yearBounds();
+  const total = availableDays(start, end, false);
+  if (!total) return 0;
+  const todayStr = todayISO();
+  const elapsed = todayStr < start ? 0 : availableDays(start, todayStr < end ? todayStr : end, false);
+  return Math.min(1, Math.max(0, elapsed / total));
 }
 
 function parseISO(s) {
@@ -395,14 +548,14 @@ function dayMarkerClass(dateISO, paydays, holidays) {
   return '';
 }
 
-function dayBadgesHtml(dateISO, paydays, holidays) {
+function dayBadgesHtml(dateISO, paydays, holidays, isFinalPayday) {
   const holidayName = holidays[dateISO];
   const isPayday = paydays.has(dateISO);
   if (!isPayday && !holidayName) return '';
   const holidayEmoji = holidayName ? (HOLIDAY_EMOJI[holidayName] || '🎉') : '';
   return `
     <div class="day-badges">
-      ${isPayday ? '<span class="day-badge" title="Payday">💵</span>' : ''}
+      ${isPayday ? `<span class="day-badge" title="${isFinalPayday ? 'Last paycheck of the year' : 'Payday'}">${isFinalPayday ? '🏁' : '💵'}</span>` : ''}
       ${holidayName ? `<span class="day-badge" title="${escapeHtml(holidayName)}">${holidayEmoji}</span>` : ''}
     </div>
   `;
@@ -414,6 +567,11 @@ function fmtMoney(n, compact) {
     return '$' + (val % 1 === 0 ? val : val.toFixed(2));
   }
   return val.toLocaleString(undefined, { style: 'currency', currency: 'USD' });
+}
+
+// Whole dollars (for tight spots like the goal bar labels).
+function fmtWhole(n) {
+  return Math.round(n).toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
 }
 
 function fmtDateHuman(dateISO, long) {
