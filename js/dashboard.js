@@ -1,6 +1,10 @@
 // Persistent Dashboard shown at the top of both the Calendar and Log a day
 // tabs (two mount points, one render — always identical on both pages).
 const Dashboard = {
+  // The hub can be collapsed down to its payday line (tap the payday line).
+  // Deliberately not saved: it is always open when the app starts.
+  collapsed: false,
+
   render() {
     const data = this.computeData();
     // The per-site totals only show on the Calendar tab: Log a day keeps the
@@ -8,6 +12,12 @@ const Dashboard = {
     const withSites = this.buildHTML(data, true), withoutSites = this.buildHTML(data, false);
     document.querySelectorAll('.dashboard-mount').forEach(el => {
       el.innerHTML = el.id === 'dashboardLog' ? withoutSites : withSites;
+      const header = el.querySelector('.dash-payday-row');
+      const toggle = () => { this.collapsed = !this.collapsed; this.render(); };
+      header.addEventListener('click', toggle);
+      header.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+      });
     });
     applyHideAmounts();
     Celebrate.check(data.goalResults);
@@ -310,12 +320,7 @@ const Dashboard = {
       `<div class="breakdown-row"><span>${escapeHtml(site === 'Other' ? otherGroupLabel() : site)}</span><span class="money">${fmtMoney(amt)}</span></div>`
     ).join('');
 
-    return `
-      <div class="dashboard-card">
-        <div class="dash-payday-row">
-          <div class="period-label">Payday · ${fmtDateHuman(data.payday)}</div>
-          <div class="dash-payday-amt money">${paydayAmt}</div>
-        </div>
+    const details = `
         ${data.finalPaycheckYear || data.paydayTakeHome != null ? `<div class="dash-sub-row">
           ${data.finalPaycheckYear ? `<span class="dash-final">🏁 Last paycheck of ${data.finalPaycheckYear}</span>` : ''}
           ${data.paydayTakeHome != null ? `<span class="dash-takehome">Take-home ~<span class="money">${fmtWhole(data.paydayTakeHome)}</span> (${data.takeHomePct}%)</span>` : ''}
@@ -331,7 +336,15 @@ const Dashboard = {
           </div>
         </div>
         ${showSites && breakdownHtml ? `<div class="breakdown">${breakdownHtml}</div>` : ''}
-        ${goalsHtml}
+        ${goalsHtml}`;
+
+    return `
+      <div class="dashboard-card${this.collapsed ? ' collapsed' : ''}">
+        <div class="dash-payday-row" role="button" tabindex="0" aria-expanded="${!this.collapsed}" title="${this.collapsed ? 'Show details' : 'Hide details'}">
+          <div class="period-label"><span class="dash-chevron"></span>Payday · ${fmtDateHuman(data.payday)}</div>
+          <div class="dash-payday-amt money">${paydayAmt}</div>
+        </div>
+        ${this.collapsed ? '' : details}
       </div>
     `;
   }

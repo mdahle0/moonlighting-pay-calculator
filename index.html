@@ -122,18 +122,11 @@
           <div id="reviewArea"></div>
         </div>
 
+        <div id="logCards">
         <div class="card manual-card">
           <h3>Add manually</h3>
           <p class="muted">Fill in a count for each exam type you did that day, at any site &mdash; leave the rest blank.</p>
           <form id="manualForm">
-            <div id="manualPastBanner" class="past-banner" style="display: none;">
-              <span>Editing a past pay period</span>
-              <span>
-                <button type="button" id="pastBackToCalendar" class="link-btn">Back to calendar</button>
-                &nbsp;·&nbsp;
-                <button type="button" id="pastBackToCurrent" class="link-btn">Current pay period</button>
-              </span>
-            </div>
             <label class="date-strip-label" id="manualDateLabel">Date (current pay period)</label>
             <div id="manualDateStrip" class="date-strip"></div>
             <div class="period-total-repeat"><span id="manualPeriodLabel">Current pay period:</span> <strong id="manualPeriodTotal" class="money">$0.00</strong></div>
@@ -156,6 +149,7 @@
             <input type="number" id="logQuickTotalAmount" min="0" step="0.01" placeholder="e.g. 450.00" />
             <button type="button" id="logQuickTotalBtn" class="secondary-btn">Add total</button>
           </div>
+        </div>
         </div>
       </section>
 
@@ -372,13 +366,14 @@
     </main>
   </div>
 
-  <div id="dayModal" class="modal-overlay">
-    <div class="modal">
+  <div id="dayEditorModal" class="modal-overlay">
+    <div class="modal day-editor">
       <div class="modal-header">
-        <h3 id="dayModalTitle"></h3>
-        <button id="closeDayModal" class="icon-btn" aria-label="Close">&times;</button>
+        <h3 id="dayEditorTitle">Edit day</h3>
+        <button type="button" id="dayEditorClose" class="icon-btn" aria-label="Close">&times;</button>
       </div>
-      <div id="dayModalBody"></div>
+      <div id="dayEditorBody"></div>
+      <button type="button" id="dayEditorDone" class="primary-btn day-editor-done">Done</button>
     </div>
   </div>
 
