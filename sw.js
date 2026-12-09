@@ -1,4 +1,4 @@
-const CACHE_NAME = 'moonlighting-v42';
+const CACHE_NAME = 'moonlighting-v43';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const PRECACHE_URLS = [
   './js/paychecks.js',
   './js/stats.js',
   './js/celebrate.js',
+  './js/whats-new.js',
   './js/manual-entry.js',
   './js/local-parser.js',
   './js/chat.js',
