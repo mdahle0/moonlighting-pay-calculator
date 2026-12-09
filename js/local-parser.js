@@ -1,4 +1,4 @@
-// Free, offline text parser for "Tell me what you did" — no Claude API key
+// Free, offline text parser for "Tell me what you did" — no account
 // required. Recognizes site names (plus common nicknames) and exam-type
 // synonyms via pattern matching, so most everyday phrasing ("Today at
 // Louisville I did 8 CTs and 2 ultrasounds") can be logged without ever
@@ -145,7 +145,7 @@ const LocalParser = {
   // "today" (default) / "yesterday" / a weekday name (most recent past
   // occurrence) / numeric M/D / "Month Dth". Only resolves a single date per
   // message — a message spanning multiple distinct days isn't supported by
-  // the free parser (add a Claude API key for that, or log each day separately).
+  // the free parser (log each day separately).
   resolveDate(text) {
     const lower = text.toLowerCase();
     if (/\byesterday\b/.test(lower)) {

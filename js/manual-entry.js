@@ -6,10 +6,26 @@
 // counts to each site individually.
 const ManualEntry = {
   selectedDate: null,
+  // True while editing a day from a previous pay period (opened from the
+  // Calendar). The date strip then shows that day's pay period instead of the
+  // current one, until the user goes back to the current period.
+  viewingPast: false,
 
   init() {
     this.selectedDate = todayISO();
     this.saveTimer = null;
+
+    document.getElementById('pastBackToCalendar').addEventListener('click', () => {
+      this.flushAutoSave();
+      document.querySelector('.tab-btn[data-tab="calendar"]').click();
+    });
+    document.getElementById('pastBackToCurrent').addEventListener('click', () => {
+      this.flushAutoSave();
+      this.viewingPast = false;
+      this.selectedDate = todayISO();
+      this.renderDateStrip();
+      this.renderGrid();
+    });
 
     window.addEventListener('beforeunload', () => this.flushAutoSave());
 
@@ -52,8 +68,28 @@ const ManualEntry = {
     this.renderGrid();
   },
 
+  // Opens any day (used for days from previous pay periods on the Calendar)
+  // in the same itemized grid as Log a day.
+  openDate(dateISO) {
+    this.flushAutoSave();
+    this.selectedDate = dateISO;
+    this.viewingPast = dateISO < currentPeriodBounds().start;
+    document.querySelector('.tab-btn[data-tab="log"]').click();
+    this.renderDateStrip();
+    this.renderGrid();
+    window.scrollTo(0, 0);
+  },
+
   renderDateStrip() {
-    const { start, end } = currentPeriodBounds();
+    const { start, end } = currentPeriodBounds(this.selectedDate);
+    const isCurrent = !this.viewingPast;
+    document.getElementById('manualDateLabel').textContent = isCurrent
+      ? 'Date (current pay period)'
+      : `Date (pay period ${fmtDateHuman(start)} – ${fmtDateHuman(end)})`;
+    document.getElementById('manualPeriodLabel').textContent = isCurrent
+      ? 'Current pay period:'
+      : 'This pay period:';
+    document.getElementById('manualPastBanner').style.display = isCurrent ? 'none' : '';
     const strip = document.getElementById('manualDateStrip');
     const todayStr = todayISO();
     const paydays = paydaysInRange(start, end);
@@ -382,7 +418,7 @@ const ManualEntry = {
 
   refreshDateStrip() {
     const { start, end } = currentPeriodBounds();
-    if (this.selectedDate < start || this.selectedDate > end) {
+    if (!this.viewingPast && (this.selectedDate < start || this.selectedDate > end)) {
       this.selectedDate = todayISO();
     }
     this.renderDateStrip();

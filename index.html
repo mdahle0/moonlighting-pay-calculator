@@ -41,6 +41,8 @@
     <nav id="tabbar">
       <button class="tab-btn" data-tab="calendar">Calendar</button>
       <button class="tab-btn active" data-tab="log">Log a day</button>
+      <button class="tab-btn" data-tab="paychecks">Pay history</button>
+      <button class="tab-btn" data-tab="stats">Stats</button>
       <button class="tab-btn" data-tab="settings">Settings</button>
     </nav>
 
@@ -59,6 +61,7 @@
           <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
         </div>
         <div id="calendarGrid" class="calendar-grid"></div>
+        <div id="finalPeriodNote" class="final-period-note" style="display: none;"></div>
 
         <div class="card" id="secondaryStatsCard">
           <div class="stat-row">
@@ -73,6 +76,24 @@
           </div>
           <div class="compare-line" id="yearCompare"></div>
         </div>
+
+        <div class="card" id="outlookCard">
+          <h3>Year outlook</h3>
+          <div id="outlookBody"></div>
+        </div>
+
+        <div class="card" id="paceKeyCard">
+          <h3>Goal bar colors</h3>
+          <ul class="pace-key">
+            <li><span class="pace-key-swatch status-met"></span><span>Solid green: goal reached</span></li>
+            <li><span class="pace-key-swatch status-green"></span><span>Green: on pace, even if output dropped 20%</span></li>
+            <li><span class="pace-key-swatch status-yellow"></span><span>Yellow: on pace, but a 20% drop would put you behind</span></li>
+            <li><span class="pace-key-swatch status-orange"></span><span>Orange: behind, but 20% more output would catch you up</span></li>
+            <li><span class="pace-key-swatch status-red"></span><span>Red: behind, and 20% more wouldn't catch up</span></li>
+            <li><span class="pace-key-swatch status-early"></span><span>Blue: too early to tell (first month of the year, first 2 workdays of a pay period)</span></li>
+          </ul>
+          <p class="muted">The 20% look-ahead covers the next 2 pay periods for the year goal and the next 3 workdays for pay period and month goals. Vacation days and federal holidays aren't counted.</p>
+        </div>
       </section>
 
       <section id="tab-log" class="tab-panel active">
@@ -86,7 +107,7 @@
              bring it back. -->
         <div class="card chat-card" style="display: none;">
           <h3>Tell me what you did</h3>
-          <p class="muted">Speak or type what you did for a day — works free, no setup needed. I'll figure out the entries and you confirm before anything is saved. Add a Claude API key in Settings for smarter parsing (multiple days at once, more flexible phrasing).</p>
+          <p class="muted">Speak or type what you did for a day — works free, no setup needed. I'll figure out the entries and you confirm before anything is saved.</p>
           <div class="chat-input-row">
             <button id="micBtn" class="mic-btn" aria-label="Record voice">&#127908;</button>
             <textarea id="chatText" rows="2" placeholder="e.g. Today at Louisville I did 8 CTs, 2 ultrasounds, and one CT runoff."></textarea>
@@ -104,9 +125,17 @@
           <h3>Add manually</h3>
           <p class="muted">Fill in a count for each exam type you did that day, at any site &mdash; leave the rest blank.</p>
           <form id="manualForm">
-            <label class="date-strip-label">Date (current pay period)</label>
+            <div id="manualPastBanner" class="past-banner" style="display: none;">
+              <span>Editing a past pay period</span>
+              <span>
+                <button type="button" id="pastBackToCalendar" class="link-btn">Back to calendar</button>
+                &nbsp;·&nbsp;
+                <button type="button" id="pastBackToCurrent" class="link-btn">Current pay period</button>
+              </span>
+            </div>
+            <label class="date-strip-label" id="manualDateLabel">Date (current pay period)</label>
             <div id="manualDateStrip" class="date-strip"></div>
-            <div class="period-total-repeat">Current pay period: <strong id="manualPeriodTotal" class="money">$0.00</strong></div>
+            <div class="period-total-repeat"><span id="manualPeriodLabel">Current pay period:</span> <strong id="manualPeriodTotal" class="money">$0.00</strong></div>
             <div id="manualSitesContainer"></div>
             <div id="manualStudiesBreakdown" class="breakdown"></div>
             <div class="day-add-total">
@@ -129,6 +158,24 @@
         </div>
       </section>
 
+      <section id="tab-stats" class="tab-panel">
+        <h2>Stats</h2>
+        <div id="statsBody"></div>
+      </section>
+
+      <section id="tab-paychecks" class="tab-panel">
+        <h2>Pay history</h2>
+        <div class="card" id="paychecksCard">
+          <div class="paychecks-total-row">
+            <span class="muted" id="paychecksTotalLabel"></span>
+            <strong class="money" id="paychecksTotal"></strong>
+          </div>
+          <p class="muted paychecks-note" id="paychecksNote"></p>
+          <button type="button" id="paychecksEditBtn" class="secondary-btn paychecks-edit-btn">Edit amounts</button>
+          <div id="paychecksList"></div>
+        </div>
+      </section>
+
       <section id="tab-settings" class="tab-panel">
         <h2>Settings</h2>
 
@@ -143,14 +190,6 @@
           <h3>Account</h3>
           <p class="muted">Logged in as <strong id="accountEmail"></strong></p>
           <button id="logoutBtn" class="secondary-btn">Log out</button>
-        </div>
-
-        <div class="card">
-          <h3>Chatbot (Claude API) — optional</h3>
-          <p class="muted">"Tell me what you did" already works for free without this. Adding a key here upgrades it to handle trickier phrasing and messages spanning multiple days. Get a key at console.anthropic.com. Syncs with your account like everything else.</p>
-          <label>API key
-            <input type="password" id="apiKeyInput" placeholder="sk-ant-..." />
-          </label>
         </div>
 
         <div class="card">
@@ -169,8 +208,39 @@
         </div>
 
         <div class="card">
+          <h3>Year</h3>
+          <p class="muted">Sets what counts as "this year" for year-to-date, year goals and the Pay history tab.</p>
+          <label class="stacked-label">Year type
+            <select id="yearMode">
+              <option value="calendar">Calendar year (Jan 1 &ndash; Dec 31)</option>
+              <option value="custom">Custom year</option>
+            </select>
+          </label>
+          <div id="customYearFields" style="display: none;">
+            <div class="form-row">
+              <label>First day of the year
+                <input type="date" id="yearStartInput" />
+              </label>
+              <label>Last day of the year
+                <input type="date" id="yearEndInput" />
+              </label>
+            </div>
+            <p class="muted">Pay counts toward the year it's paid in, and payday is the Friday after a pay period ends &mdash; so a period ending 12/26 (paid 1/1) belongs to the next year. Leave either day blank and it's predicted from your pay periods; leave both blank and the whole year follows your pay schedule. When the last day passes, the next year starts the day after.</p>
+          </div>
+          <p class="muted" id="yearRangeNote"></p>
+        </div>
+
+        <div class="card">
+          <h3>Take-home estimate</h3>
+          <label class="stacked-label">Estimated take-home percent of gross pay
+            <input type="number" id="takeHomePercentInput" min="0" max="100" step="0.1" placeholder="e.g. 72" />
+          </label>
+          <p class="muted">Used for the estimated take-home shown under your next paycheck on the dashboard.</p>
+        </div>
+
+        <div class="card">
           <h3>Yearly totals</h3>
-          <p class="muted">Use these to true up the Calendar page's totals if some weeks or months weren't logged in the app.</p>
+          <p class="muted">Use these to true up the Calendar page's totals if some weeks or months weren't logged in the app. After a year ends, these reset automatically on the next open and the old year-to-date becomes last year's total.</p>
           <div class="form-row">
             <label>Year-to-date earnings as of the date below
               <input type="number" id="ytdBaselineInput" step="0.01" min="0" />
@@ -179,11 +249,36 @@
               <input type="date" id="ytdBaselineDateInput" />
             </label>
           </div>
+          <p class="muted" id="ytdAsOfNote"></p>
           <div class="form-row">
             <label>Last year's total earnings
               <input type="number" id="previousYearTotalInput" step="0.01" min="0" />
             </label>
           </div>
+        </div>
+
+        <div class="card">
+          <h3>Vacation</h3>
+          <p class="muted">Time off is left out of your pace, so a week away doesn't put you behind on a goal. Add each trip's first and last day.</p>
+          <div id="vacationList"></div>
+          <div class="form-row">
+            <label>First day
+              <input type="date" id="vacationStartInput" />
+            </label>
+            <label>Last day
+              <input type="date" id="vacationEndInput" />
+            </label>
+          </div>
+          <button type="button" id="addVacationBtn" class="secondary-btn">+ Add vacation</button>
+          <p class="muted" id="vacationError" style="display: none; color: var(--danger);"></p>
+          <div class="settings-row">
+            <span>Skip federal holidays</span>
+            <label class="toggle-switch" title="No scans are read on federal holidays, so they don't count as working days">
+              <input type="checkbox" id="skipHolidaysToggle" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <p class="muted">Holidays are left out of your pace and automatic pay period goal, so a period with a holiday asks for a little less and the others a little more.</p>
         </div>
 
         <div class="card">
@@ -214,6 +309,31 @@
             <label>Goal 2 amount
               <input type="number" id="goal2Amount" step="0.01" min="0" />
             </label>
+          </div>
+          <div class="settings-row auto-goal-row">
+            <span>Set pay period goal automatically</span>
+            <label class="toggle-switch" title="Keep the pay period goal at what you need each period to stay on pace for your Year goal">
+              <input type="checkbox" id="autoGoalToggle" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <p class="muted">Each pay period's goal becomes what you need to earn to stay on pace for your Year goal, spread over the days you're not on vacation.</p>
+          <div id="autoGoalOptions" style="display: none;">
+            <label class="stacked-label">Buffer on top of the required pace
+              <select id="autoGoalBuffer">
+                <option value="0">None</option>
+                <option value="5">+5%</option>
+                <option value="10">+10%</option>
+                <option value="15">+15%</option>
+                <option value="20">+20%</option>
+                <option value="25">+25%</option>
+              </select>
+            </label>
+          </div>
+          <p class="muted" id="autoGoalNote"></p>
+          <div class="form-row">
+            <button type="button" class="secondary-btn" id="previewConfettiBtn">Preview confetti</button>
+            <button type="button" class="secondary-btn" id="previewFireworksBtn">Preview fireworks</button>
           </div>
         </div>
 
@@ -284,7 +404,10 @@
   <script src="js/storage.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/calendar.js"></script>
+  <script src="js/celebrate.js"></script>
   <script src="js/dashboard.js"></script>
+  <script src="js/paychecks.js"></script>
+  <script src="js/stats.js"></script>
   <script src="js/manual-entry.js"></script>
   <script src="js/local-parser.js"></script>
   <script src="js/chat.js"></script>

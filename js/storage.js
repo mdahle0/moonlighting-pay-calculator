@@ -32,7 +32,6 @@ function defaultData() {
       'DEXA': 'Bone density (DEXA) scan'
     },
     settings: {
-      apiKey: '',
       periodType: 'biweekly',
       periodAnchor: '2026-06-28',
       // Manual true-up figures (Settings > Yearly totals), for months/weeks
@@ -44,6 +43,27 @@ function defaultData() {
       ytdBaseline: 0,
       ytdBaselineDate: yesterdayISO(),
       previousYearTotal: 0,
+      // Settings > Year: 'calendar' (Jan 1 - Dec 31) or 'custom' with its own
+      // first/last day ('' = predicted from the pay schedule). See yearBounds() in calendar.js.
+      yearMode: 'calendar',
+      yearStart: '',
+      yearEnd: '',
+      // Settings > Estimated take-home %: turns the next paycheck's gross into
+      // an estimated net one (shown on the Dashboard).
+      takeHomePercent: 0,
+      // Real gross amounts entered over the logged ones on the Paychecks tab
+      // (Edit amounts), keyed by the pay period's start date.
+      paycheckActuals: {},
+      // Settings > Vacation: [{ start, end }] (ISO, inclusive). Left out of every
+      // goal's pace and of the year-to-date pace comparison.
+      vacations: [],
+      skipHolidays: true,
+      // Settings > Goals: when on, the Pay period goal is computed from the Year
+      // goal (what each period must earn to stay on pace), plus this % buffer.
+      autoPayPeriodGoal: false,
+      autoGoalBuffer: 0,
+      // Goals that have already celebrated, keyed type:period (null = not yet seeded).
+      celebratedGoals: null,
       displayName: '',
       // Up to two earnings goals (Settings > Goals), shown as progress bars
       // on the Dashboard. Each: { type: '' | 'payPeriod' | 'month' | 'year', amount: number }.
@@ -146,6 +166,9 @@ const Store = {
   applyMigrations() {
     const priorSchemaVersion = this.data.schemaVersion || 0;
     const d = defaultData();
+    // The Claude API key setting was removed; drop any key saved earlier so it
+    // isn't left sitting in the account's data with no way to clear it.
+    if (this.data.settings && 'apiKey' in this.data.settings) delete this.data.settings.apiKey;
     for (const k of Object.keys(d)) {
       if (!(k in this.data)) this.data[k] = d[k];
     }

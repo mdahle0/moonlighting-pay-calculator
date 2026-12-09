@@ -1,4 +1,4 @@
-// Settings tab: API key, pay period, sites, rate groups.
+// Settings tab: pay period, year, goals, vacation, sites, rate groups.
 const Settings = {
   init() {
     const settings = Store.getSettings();
@@ -19,12 +19,6 @@ const Settings = {
       });
     }
 
-    const apiKeyInput = document.getElementById('apiKeyInput');
-    apiKeyInput.value = settings.apiKey || '';
-    apiKeyInput.addEventListener('change', () => {
-      Store.updateSettings({ apiKey: apiKeyInput.value.trim() });
-    });
-
     const periodType = document.getElementById('periodType');
     periodType.value = settings.periodType;
     periodType.addEventListener('change', () => {
@@ -41,6 +35,43 @@ const Settings = {
       ManualEntry.refreshDateStrip();
     });
 
+    // Year type (calendar vs custom first/last day) — see yearBounds().
+    const yearMode = document.getElementById('yearMode');
+    const yearStartInput = document.getElementById('yearStartInput');
+    const yearEndInput = document.getElementById('yearEndInput');
+    yearMode.value = settings.yearMode || 'calendar';
+    yearStartInput.value = settings.yearStart || '';
+    yearEndInput.value = settings.yearEnd || '';
+    const refreshYearUI = () => {
+      document.getElementById('customYearFields').style.display =
+        yearMode.value === 'custom' ? '' : 'none';
+      const { start, end } = yearBounds();
+      document.getElementById('yearRangeNote').textContent =
+        `Current year: ${fmtDateHuman(start, true)} – ${fmtDateHuman(end, true)}.`;
+    };
+    const saveYear = () => {
+      Store.updateSettings({
+        yearMode: yearMode.value,
+        yearStart: yearStartInput.value || '',
+        yearEnd: yearEndInput.value || ''
+      });
+      refreshYearUI();
+      Calendar.render();
+    };
+    yearMode.addEventListener('change', saveYear);
+    yearStartInput.addEventListener('change', saveYear);
+    yearEndInput.addEventListener('change', saveYear);
+    refreshYearUI();
+
+    const takeHomePercentInput = document.getElementById('takeHomePercentInput');
+    takeHomePercentInput.value = settings.takeHomePercent || '';
+    takeHomePercentInput.addEventListener('change', () => {
+      const pct = Math.min(100, Math.max(0, parseFloat(takeHomePercentInput.value) || 0));
+      takeHomePercentInput.value = pct || '';
+      Store.updateSettings({ takeHomePercent: pct });
+      Calendar.render();
+    });
+
     // The baseline amount and the date it's accurate "as of" are edited
     // independently now — auto-stamping the date to today (whenever the
     // amount was edited) was wrong whenever someone updates this a few days
@@ -52,12 +83,25 @@ const Settings = {
     ytdBaselineInput.value = settings.ytdBaseline || '';
     ytdBaselineDateInput.value = settings.ytdBaselineDate || '';
 
+    // Entering a new year-to-date figure (read off a paystub) guesses its
+    // "as of" date: the last day of the most recent pay period that has
+    // already been paid (payday = the Friday after the period ends). It can
+    // still be changed by hand afterwards.
+    const ytdAsOfNote = document.getElementById('ytdAsOfNote');
     ytdBaselineInput.addEventListener('change', () => {
-      Store.updateSettings({ ytdBaseline: parseFloat(ytdBaselineInput.value) || 0 });
+      const paid = lastPaidPeriod();
+      Store.updateSettings({
+        ytdBaseline: parseFloat(ytdBaselineInput.value) || 0,
+        ytdBaselineDate: paid.end
+      });
+      ytdBaselineDateInput.value = paid.end;
+      ytdAsOfNote.textContent =
+        `As-of date set to ${fmtDateHuman(paid.end, true)} — the end of the pay period paid ${fmtDateHuman(paid.payday, true)}. Change it if your paystub says otherwise.`;
       Calendar.render();
     });
     ytdBaselineDateInput.addEventListener('change', () => {
       Store.updateSettings({ ytdBaselineDate: ytdBaselineDateInput.value || yesterdayISO() });
+      ytdAsOfNote.textContent = '';
       Calendar.render();
     });
 
@@ -68,8 +112,21 @@ const Settings = {
       Calendar.render();
     });
 
+    document.getElementById('addVacationBtn').addEventListener('click', () => this.addVacation());
+    this.renderVacations();
+    const holidays = document.getElementById('skipHolidaysToggle');
+    holidays.checked = Store.getSettings().skipHolidays !== false;
+    holidays.addEventListener('change', () => {
+      Store.updateSettings({ skipHolidays: holidays.checked });
+      this.refreshAutoGoalUI();
+      Calendar.render();
+    });
+
     this.wireGoalInput(1, settings);
     this.wireGoalInput(2, settings);
+    this.wireAutoGoal();
+    document.getElementById('previewConfettiBtn').addEventListener('click', () => Celebrate.play('payPeriod'));
+    document.getElementById('previewFireworksBtn').addEventListener('click', () => Celebrate.play('year'));
 
     const hideAmountsToggle = document.getElementById('hideAmountsToggle');
     hideAmountsToggle.checked = !!settings.hideDollarAmounts;
@@ -93,6 +150,127 @@ const Settings = {
     header.style.display = name ? '' : 'none';
   },
 
+  // Vacation ranges (Settings > Vacation): left out of every goal's pace.
+  renderVacations() {
+    const list = document.getElementById('vacationList');
+    const vacations = [...(Store.getSettings().vacations || [])].sort((a, b) => a.start.localeCompare(b.start));
+    list.innerHTML = vacations.map(v => {
+      const days = calendarDaysBetween(parseISO(v.start), parseISO(v.end)) + 1;
+      const fmt = (iso) => parseISO(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+      const range = v.start === v.end ? fmt(v.start) : `${fmt(v.start)} – ${fmt(v.end)}`;
+      return `
+        <div class="vacation-row" data-start="${v.start}" data-end="${v.end}">
+          <div>
+            <div class="vacation-range">${escapeHtml(range)}</div>
+            <div class="vacation-days muted">${days} ${days === 1 ? 'day' : 'days'}</div>
+          </div>
+          <button type="button" class="icon-btn vacation-remove" aria-label="Remove this vacation">&times;</button>
+        </div>`;
+    }).join('');
+    list.querySelectorAll('.vacation-remove').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const row = btn.closest('.vacation-row');
+        const remaining = (Store.getSettings().vacations || [])
+          .filter(v => !(v.start === row.dataset.start && v.end === row.dataset.end));
+        Store.updateSettings({ vacations: remaining });
+        this.renderVacations();
+        Calendar.render();
+      });
+    });
+  },
+
+  addVacation() {
+    const startInput = document.getElementById('vacationStartInput');
+    const endInput = document.getElementById('vacationEndInput');
+    const errorEl = document.getElementById('vacationError');
+    const start = startInput.value;
+    const end = endInput.value || start; // a single day if no last day
+    errorEl.style.display = 'none';
+    if (!start) {
+      errorEl.textContent = 'Pick the first day of your vacation.';
+      errorEl.style.display = '';
+      return;
+    }
+    if (end < start) {
+      errorEl.textContent = 'The last day can\'t be before the first day.';
+      errorEl.style.display = '';
+      return;
+    }
+    const vacations = [...(Store.getSettings().vacations || [])];
+    if (!vacations.some(v => v.start === start && v.end === end)) vacations.push({ start, end });
+    Store.updateSettings({ vacations });
+    startInput.value = '';
+    endInput.value = '';
+    this.renderVacations();
+    Calendar.render();
+  },
+
+  // "Set pay period goal automatically" (+ buffer): the Pay period goal is
+  // derived from the Year goal (Dashboard.autoPayPeriodGoal). While it's on,
+  // the Pay period slot's typed amount is disabled.
+  wireAutoGoal() {
+    const toggle = document.getElementById('autoGoalToggle');
+    const buffer = document.getElementById('autoGoalBuffer');
+    const settings = Store.getSettings();
+    toggle.checked = !!settings.autoPayPeriodGoal;
+    buffer.value = String(settings.autoGoalBuffer || 0);
+
+    toggle.addEventListener('change', () => {
+      const patch = { autoPayPeriodGoal: toggle.checked };
+      if (toggle.checked) {
+        // Make sure one of the two goal slots is a Pay period goal.
+        const goals = [...(Store.getSettings().goals || [{ type: '', amount: 0 }, { type: '', amount: 0 }])];
+        if (!goals.some(g => g.type === 'payPeriod')) {
+          const empty = goals.findIndex(g => !g.type);
+          if (empty !== -1) {
+            goals[empty] = { type: 'payPeriod', amount: 0 };
+            patch.goals = goals;
+            document.getElementById(`goal${empty + 1}Type`).value = 'payPeriod';
+          }
+        }
+      }
+      Store.updateSettings(patch);
+      this.refreshAutoGoalUI();
+      Calendar.render();
+    });
+    buffer.addEventListener('change', () => {
+      Store.updateSettings({ autoGoalBuffer: Number(buffer.value) || 0 });
+      this.refreshAutoGoalUI();
+      Calendar.render();
+    });
+    this.refreshAutoGoalUI();
+  },
+
+  refreshAutoGoalUI() {
+    const settings = Store.getSettings();
+    const on = !!settings.autoPayPeriodGoal;
+    const goals = settings.goals || [];
+    const hasYear = goals.some(g => g.type === 'year' && g.amount > 0);
+    const hasPeriodSlot = goals.some(g => g.type === 'payPeriod');
+    document.getElementById('autoGoalOptions').style.display = on ? '' : 'none';
+
+    // The typed amount is ignored while auto is on, so grey it out.
+    [1, 2].forEach(n => {
+      const isPeriod = (goals[n - 1] || {}).type === 'payPeriod';
+      const input = document.getElementById(`goal${n}Amount`);
+      input.disabled = on && isPeriod && hasYear;
+      input.placeholder = input.disabled ? 'Auto' : '';
+    });
+
+    const note = document.getElementById('autoGoalNote');
+    if (!on) { note.textContent = ''; return; }
+    if (!hasYear) {
+      note.textContent = 'Set a Year goal above first — the pay period goal is worked out from it.';
+    } else if (!hasPeriodSlot) {
+      note.textContent = 'Both goal slots are in use. Change one of them to Pay period to show this goal.';
+    } else {
+      const amount = Dashboard.autoPayPeriodGoal();
+      note.textContent = amount === 0
+        ? 'Nothing needed this pay period — your Year goal is already covered.'
+        : `This pay period's goal: ${fmtMoney(amount)}.`;
+    }
+  },
+
   // Goal slots are a fixed 2-element array (Settings > Goals); slotNum is 1 or 2.
   wireGoalInput(slotNum, settings) {
     const idx = slotNum - 1;
@@ -108,8 +286,8 @@ const Settings = {
       Store.updateSettings({ goals });
       Calendar.render();
     };
-    typeSel.addEventListener('change', save);
-    amountInput.addEventListener('change', save);
+    typeSel.addEventListener('change', () => { save(); this.refreshAutoGoalUI(); });
+    amountInput.addEventListener('change', () => { save(); this.refreshAutoGoalUI(); });
   },
 
   expandedOverrides: new Set(),

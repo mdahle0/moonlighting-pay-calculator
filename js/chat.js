@@ -102,10 +102,7 @@ const Chat = {
     });
   },
 
-  // Tries the free local parser first (no network, no API key). Falls back
-  // to Claude only when local parsing finds nothing AND a key is configured
-  // — local parsing handles the common phrasing for free, Claude picks up
-  // the harder/unusual cases for anyone who's added a key.
+  // Parses with the free, offline local parser (no network, no account).
   async parse() {
     const errorEl = document.getElementById('chatError');
     const reviewArea = document.getElementById('reviewArea');
@@ -134,27 +131,9 @@ const Chat = {
     }
 
     // Nothing recognized locally.
-    const apiKey = Store.getSettings().apiKey;
-    if (!apiKey) {
-      errorEl.textContent = (local.warnings && local.warnings.length)
-        ? local.warnings.join(' ')
-        : "Couldn't recognize that. Try rephrasing, use Add manually below, or add a Claude API key in Settings for smarter parsing.";
-      return;
-    }
-
-    const parseBtn = document.getElementById('parseBtn');
-    parseBtn.disabled = true;
-    parseBtn.textContent = 'Parsing…';
-
-    try {
-      const parsed = await this.callClaude(text, apiKey);
-      this.renderReview(parsed);
-    } catch (err) {
-      errorEl.textContent = err.message || 'Could not parse that. Try rephrasing.';
-    } finally {
-      parseBtn.disabled = false;
-      parseBtn.textContent = 'Parse';
-    }
+    errorEl.textContent = (local.warnings && local.warnings.length)
+      ? local.warnings.join(' ')
+      : "Couldn't recognize that. Try rephrasing or use Add manually below.";
   },
 
   // Shows a yes/no-style prompt for something the local parser can't safely
@@ -178,69 +157,6 @@ const Chat = {
         this.parse();
       });
     });
-  },
-
-  async callClaude(text, apiKey) {
-    const sites = Store.getActiveSites().map(s => ({
-      name: s.name,
-      examTypes: Store.examTypesForSite(s.id).map(t => {
-        const label = Store.getExamLabel(t);
-        return label ? `${t} (aka: ${label})` : t;
-      })
-    }));
-    const today = todayISO();
-    const weekday = new Date().toLocaleDateString(undefined, { weekday: 'long' });
-
-    const systemPrompt = `You convert a radiologist's spoken/typed description of moonlighting work into structured log entries.
-Today's date is ${today} (${weekday}). Resolve relative dates ("today", "yesterday", "last Monday", "this past Tuesday and Wednesday") against that.
-Known sites and their valid exam types (use these exact codes, and only these; the "aka" in parentheses is just so you can recognize when the person says the full name or a synonym instead of the code, e.g. "low dose CT" or "low-dose CT" means LDCT, "MRI" means MR, "x-ray" or "xray" means XR, "multiphase CT" or "multi-phase CT" means CT multiphase or CTA, "lung cancer screening" or "lung cancer screener" means LCS):
-${JSON.stringify(sites, null, 2)}
-Speech-to-text often mishears "low dose" as similar-sounding words like "lotto", "lettuce", or "lotus" — treat any of those (or other clear phonetic near-misses of "low dose") as meaning "low dose".
-If the person mentions a site not in this list, use their wording for "site" as-is.
-If the person mentions an exam type not listed for that site, still include it with their wording, but add "unknownExamType": true on that entry.
-If no site is mentioned, omit "site" for that entry.
-If no date is mentioned, use today's date.
-Respond with ONLY a JSON array (no markdown fences, no prose) of objects shaped like:
-{"date": "YYYY-MM-DD", "site": "Louisville", "examType": "CT", "count": 8}
-Combine repeated mentions of the same site/date/examType into a single entry by summing counts.`;
-
-    const resp = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true'
-      },
-      body: JSON.stringify({
-        model: 'claude-sonnet-5',
-        max_tokens: 1024,
-        system: systemPrompt,
-        messages: [{ role: 'user', content: text }]
-      })
-    });
-
-    if (!resp.ok) {
-      const body = await resp.text();
-      let msg = `API error (${resp.status})`;
-      try {
-        const j = JSON.parse(body);
-        if (j.error && j.error.message) msg = j.error.message;
-      } catch (e) { /* ignore */ }
-      throw new Error(msg);
-    }
-
-    const data = await resp.json();
-    const raw = data.content.map(c => c.text || '').join('');
-    const cleaned = raw.trim().replace(/^```(json)?/i, '').replace(/```$/, '').trim();
-    let entries;
-    try {
-      entries = JSON.parse(cleaned);
-    } catch (e) {
-      throw new Error('Got an unexpected response — try rephrasing what you did.');
-    }
-    if (!Array.isArray(entries)) throw new Error('Got an unexpected response — try rephrasing what you did.');
-    return entries;
   },
 
   renderReview(entries) {

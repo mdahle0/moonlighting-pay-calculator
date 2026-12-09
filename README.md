@@ -27,8 +27,4 @@ This is a PWA (installable web app) with an icon, standalone display mode, and o
 2. Open the site in Safari on your iPhone.
 3. Tap the Share icon, then **Add to Home Screen**.
 
-Once installed, it launches full-screen from the home screen icon and keeps working offline for anything other than the Claude chat parser (which needs network access).
-
-## Claude API key
-
-The "Log a day" chat parser uses the Claude API to turn free text into structured entries. Add your own API key in **Settings → Chatbot (Claude API)**. The key is stored only in your browser's local storage and is sent only directly to Anthropic's API (`api.anthropic.com`) with each request — never to any other server.
+Once installed, it launches full-screen from the home screen icon and keeps working offline.
