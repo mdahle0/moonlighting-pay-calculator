@@ -7,11 +7,12 @@ const Dashboard = {
 
   render() {
     const data = this.computeData();
-    // The per-site totals only show on the Calendar tab: Log a day keeps the
-    // hub short so more of the exam list is visible without scrolling.
-    const withSites = this.buildHTML(data, true), withoutSites = this.buildHTML(data, false);
+    const html = this.buildHTML(data);
+    // While the hub is collapsed on the Calendar / Log a day tabs, the
+    // "Hi, name" line is hidden too (see styles.css).
+    document.body.classList.toggle('hub-collapsed', this.collapsed);
     document.querySelectorAll('.dashboard-mount').forEach(el => {
-      el.innerHTML = el.id === 'dashboardLog' ? withoutSites : withSites;
+      el.innerHTML = html;
       const header = el.querySelector('.dash-payday-row');
       const toggle = () => { this.collapsed = !this.collapsed; this.render(); };
       header.addEventListener('click', toggle);
@@ -141,9 +142,6 @@ const Dashboard = {
 
     const periodEntries = Store.entriesInRange(current.start, current.end);
     const periodTotal = periodEntries.reduce((s, e) => s + e.amount, 0);
-    const bySite = {};
-    for (const e of periodEntries) bySite[e.site] = (bySite[e.site] || 0) + e.amount;
-    const siteBreakdown = Object.entries(bySite).sort((a, b) => b[1] - a[1]);
 
     // A period's payday always falls a few days into the *next* period (the
     // Friday after it ends), so right after a period ends but before that
@@ -188,7 +186,7 @@ const Dashboard = {
     const takeHomePct = Number(settings.takeHomePercent) || 0;
     const paydayTakeHome = takeHomePct > 0 ? estimateTakeHome(paydayPeriodTotal) : null;
 
-    return { finalPaycheckYear, periodTotal, paydayPeriodTotal, paydayTakeHome, takeHomePct, siteBreakdown, payday, isPeriodOver, ytdTotal, goalResults };
+    return { finalPaycheckYear, periodTotal, paydayPeriodTotal, paydayTakeHome, takeHomePct, payday, isPeriodOver, ytdTotal, goalResults };
   },
 
   computeGoalResult(goal, totals) {
@@ -301,7 +299,7 @@ const Dashboard = {
     return { projected: ytd / elapsed * total, ytd, perDay: ytd / elapsed, total, elapsed };
   },
 
-  buildHTML(data, showSites) {
+  buildHTML(data) {
     const paydayAmt = data.isPeriodOver
       ? `${fmtMoney(data.paydayPeriodTotal)} estimated`
       : `${fmtMoney(data.paydayPeriodTotal)} and counting`;
@@ -315,10 +313,6 @@ const Dashboard = {
       </div>
     `).join('');
     const goalsHtml = data.goalResults.length ? `<div class="goals-row">${goalRows}</div>` : '';
-
-    const breakdownHtml = data.siteBreakdown.map(([site, amt]) =>
-      `<div class="breakdown-row"><span>${escapeHtml(site === 'Other' ? otherGroupLabel() : site)}</span><span class="money">${fmtMoney(amt)}</span></div>`
-    ).join('');
 
     const details = `
         ${data.finalPaycheckYear || data.paydayTakeHome != null ? `<div class="dash-sub-row">
@@ -335,14 +329,14 @@ const Dashboard = {
             <div class="stat-total money">${fmtMoney(data.ytdTotal)}</div>
           </div>
         </div>
-        ${showSites && breakdownHtml ? `<div class="breakdown">${breakdownHtml}</div>` : ''}
         ${goalsHtml}`;
 
     return `
       <div class="dashboard-card${this.collapsed ? ' collapsed' : ''}">
         <div class="dash-payday-row" role="button" tabindex="0" aria-expanded="${!this.collapsed}" title="${this.collapsed ? 'Show details' : 'Hide details'}">
-          <div class="period-label"><span class="dash-chevron"></span>Payday · ${fmtDateHuman(data.payday)}</div>
-          <div class="dash-payday-amt money">${paydayAmt}</div>
+          <div class="period-label">${this.collapsed ? 'Current pay period' : `Payday · ${fmtDateHuman(data.payday)}`}</div>
+          <div class="dash-payday-amt money">${this.collapsed ? fmtMoney(data.periodTotal) : paydayAmt}</div>
+          <span class="dash-chevron"></span>
         </div>
         ${this.collapsed ? '' : details}
       </div>
