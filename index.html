@@ -36,8 +36,6 @@
 </head>
 <body>
   <div id="app">
-    <button id="themeToggle" class="theme-toggle" aria-label="Toggle light/dark mode"></button>
-
     <nav id="tabbar">
       <button class="tab-btn" data-tab="calendar">Calendar</button>
       <button class="tab-btn active" data-tab="log">Log a day</button>
@@ -46,7 +44,10 @@
       <button class="tab-btn" data-tab="settings">Settings</button>
     </nav>
 
-    <div id="profileHeader" class="profile-header"></div>
+    <div class="profile-row">
+      <div id="profileHeader" class="profile-header"></div>
+      <button id="themeToggle" class="theme-toggle" aria-label="Toggle light/dark mode"></button>
+    </div>
 
     <main>
       <section id="tab-calendar" class="tab-panel">
@@ -213,16 +214,16 @@
           <p class="muted">Sets what counts as "this year" for year-to-date, year goals and the Pay history tab.</p>
           <label class="stacked-label">Year type
             <select id="yearMode">
+              <option value="custom">Pay-period year (follows your paydays)</option>
               <option value="calendar">Calendar year (Jan 1 &ndash; Dec 31)</option>
-              <option value="custom">Custom year</option>
             </select>
           </label>
           <div id="customYearFields" style="display: none;">
             <div class="form-row">
-              <label>First day of the year
+              <label>First day (optional)
                 <input type="date" id="yearStartInput" />
               </label>
-              <label>Last day of the year
+              <label>Last day (optional)
                 <input type="date" id="yearEndInput" />
               </label>
             </div>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'moonlighting-v43';
+const CACHE_NAME = 'moonlighting-v48';
 const PRECACHE_URLS = [
   './',
   './index.html',

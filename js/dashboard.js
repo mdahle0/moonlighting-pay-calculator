@@ -3,8 +3,12 @@
 const Dashboard = {
   render() {
     const data = this.computeData();
-    const html = this.buildHTML(data);
-    document.querySelectorAll('.dashboard-mount').forEach(el => { el.innerHTML = html; });
+    // The per-site totals only show on the Calendar tab: Log a day keeps the
+    // hub short so more of the exam list is visible without scrolling.
+    const withSites = this.buildHTML(data, true), withoutSites = this.buildHTML(data, false);
+    document.querySelectorAll('.dashboard-mount').forEach(el => {
+      el.innerHTML = el.id === 'dashboardLog' ? withoutSites : withSites;
+    });
     applyHideAmounts();
     Celebrate.check(data.goalResults);
   },
@@ -91,7 +95,7 @@ const Dashboard = {
   rolloverYear() {
     const settings = Store.getSettings();
     const todayStr = todayISO();
-    const typedDates = settings.yearMode === 'custom' && (settings.yearStart || settings.yearEnd);
+    const typedDates = settings.yearMode !== 'calendar' && (settings.yearStart || settings.yearEnd);
     let prev = null; // the year that just ended
 
     if (typedDates) {
@@ -287,7 +291,7 @@ const Dashboard = {
     return { projected: ytd / elapsed * total, ytd, perDay: ytd / elapsed, total, elapsed };
   },
 
-  buildHTML(data) {
+  buildHTML(data, showSites) {
     const paydayAmt = data.isPeriodOver
       ? `${fmtMoney(data.paydayPeriodTotal)} estimated`
       : `${fmtMoney(data.paydayPeriodTotal)} and counting`;
@@ -309,11 +313,13 @@ const Dashboard = {
     return `
       <div class="dashboard-card">
         <div class="dash-payday-row">
-          <div class="period-label">Next payday — ${fmtDateHuman(data.payday)}</div>
+          <div class="period-label">Payday · ${fmtDateHuman(data.payday)}</div>
           <div class="dash-payday-amt money">${paydayAmt}</div>
         </div>
-        ${data.finalPaycheckYear ? `<div class="dash-final">🏁 Last paycheck of ${data.finalPaycheckYear}</div>` : ''}
-        ${data.paydayTakeHome != null ? `<div class="dash-takehome">Est. take-home <span class="money">${fmtMoney(data.paydayTakeHome)}</span> (${data.takeHomePct}%)</div>` : ''}
+        ${data.finalPaycheckYear || data.paydayTakeHome != null ? `<div class="dash-sub-row">
+          ${data.finalPaycheckYear ? `<span class="dash-final">🏁 Last paycheck of ${data.finalPaycheckYear}</span>` : ''}
+          ${data.paydayTakeHome != null ? `<span class="dash-takehome">Take-home ~<span class="money">${fmtWhole(data.paydayTakeHome)}</span> (${data.takeHomePct}%)</span>` : ''}
+        </div>` : ''}
         <div class="stat-row">
           <div class="stat-card">
             <div class="period-label">Current pay period</div>
@@ -324,7 +330,7 @@ const Dashboard = {
             <div class="stat-total money">${fmtMoney(data.ytdTotal)}</div>
           </div>
         </div>
-        ${breakdownHtml ? `<div class="breakdown">${breakdownHtml}</div>` : ''}
+        ${showSites && breakdownHtml ? `<div class="breakdown">${breakdownHtml}</div>` : ''}
         ${goalsHtml}
       </div>
     `;

@@ -21,7 +21,7 @@ function defaultData() {
       { id: 'tennessee-valley', name: 'Tennessee Valley (Nashville)', rateGroupId: 'other' }
     ],
     entries: [],
-    schemaVersion: 5,
+    schemaVersion: 6,
     examLabels: {
       'LDCT': 'Low-dose CT',
       'CT Runoff': 'CT runoff (vascular)',
@@ -45,7 +45,7 @@ function defaultData() {
       previousYearTotal: 0,
       // Settings > Year: 'calendar' (Jan 1 - Dec 31) or 'custom' with its own
       // first/last day ('' = predicted from the pay schedule). See yearBounds() in calendar.js.
-      yearMode: 'calendar',
+      yearMode: 'custom', // 'custom' = pay-period year (follows paydays); 'calendar' = Jan 1 - Dec 31
       yearStart: '',
       yearEnd: '',
       // Settings > Estimated take-home %: turns the next paycheck's gross into
@@ -244,6 +244,16 @@ const Store = {
         louisville.rates['Fluoro Assist'] = 15;
       }
       this.data.schemaVersion = 5;
+    }
+    // One-time migration (schema v6): the year now defaults to the pay-period
+    // year (pay counts toward the year it's paid in) instead of the calendar
+    // year. Accounts that only had the old default are switched over; anyone
+    // who had already typed custom dates keeps them. It can be changed back in
+    // Settings > Year.
+    if (priorSchemaVersion < 6) {
+      const st = this.data.settings;
+      if (st.yearMode !== 'custom' && !st.yearStart && !st.yearEnd) st.yearMode = 'custom';
+      this.data.schemaVersion = 6;
     }
   },
 
