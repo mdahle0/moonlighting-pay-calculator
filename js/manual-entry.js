@@ -6,25 +6,23 @@
 // counts to each site individually.
 const ManualEntry = {
   selectedDate: null,
-  // True while editing a day from a previous pay period (opened from the
+  // True while editing a day outside the current pay period (opened from the
   // Calendar). The date strip then shows that day's pay period instead of the
-  // current one, until the user goes back to the current period.
+  // current one.
   viewingPast: false,
 
   init() {
     this.selectedDate = todayISO();
     this.saveTimer = null;
 
-    document.getElementById('pastBackToCalendar').addEventListener('click', () => {
-      this.flushAutoSave();
-      document.querySelector('.tab-btn[data-tab="calendar"]').click();
+    // Calendar day editor: the same cards as this tab, shown in a window.
+    document.getElementById('dayEditorClose').addEventListener('click', () => this.closeModal());
+    document.getElementById('dayEditorDone').addEventListener('click', () => this.closeModal());
+    document.getElementById('dayEditorModal').addEventListener('click', (e) => {
+      if (e.target.id === 'dayEditorModal') this.closeModal();
     });
-    document.getElementById('pastBackToCurrent').addEventListener('click', () => {
-      this.flushAutoSave();
-      this.viewingPast = false;
-      this.selectedDate = todayISO();
-      this.renderDateStrip();
-      this.renderGrid();
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.modalOpen()) this.closeModal();
     });
 
     window.addEventListener('beforeunload', () => this.flushAutoSave());
@@ -68,16 +66,37 @@ const ManualEntry = {
     this.renderGrid();
   },
 
-  // Opens any day (used for days from previous pay periods on the Calendar)
-  // in the same itemized grid as Log a day.
-  openDate(dateISO) {
+  modalOpen() {
+    return document.getElementById('dayEditorModal').classList.contains('open');
+  },
+
+  // Opens any day from the Calendar in a window that holds the very same
+  // cards as the Log a day tab (date strip, per-site exam grid with +/-
+  // steppers, day total, quick total). The cards are moved, not copied, so
+  // every handler and autosave behaves exactly as it does on the tab.
+  openModal(dateISO) {
     this.flushAutoSave();
     this.selectedDate = dateISO;
-    this.viewingPast = dateISO < currentPeriodBounds().start;
-    document.querySelector('.tab-btn[data-tab="log"]').click();
+    const { start, end } = currentPeriodBounds();
+    this.viewingPast = dateISO < start || dateISO > end;
+    document.getElementById('dayEditorBody').appendChild(document.getElementById('logCards'));
+    const modal = document.getElementById('dayEditorModal');
+    modal.classList.add('open');
+    modal.querySelector('.modal').scrollTop = 0;
     this.renderDateStrip();
     this.renderGrid();
-    window.scrollTo(0, 0);
+  },
+
+  closeModal() {
+    if (!this.modalOpen()) return;
+    this.flushAutoSave();
+    document.getElementById('dayEditorModal').classList.remove('open');
+    document.getElementById('tab-log').appendChild(document.getElementById('logCards'));
+    this.viewingPast = false;
+    this.selectedDate = todayISO();
+    this.renderDateStrip();
+    this.renderGrid();
+    Calendar.render();
   },
 
   renderDateStrip() {
@@ -89,7 +108,7 @@ const ManualEntry = {
     document.getElementById('manualPeriodLabel').textContent = isCurrent
       ? 'Current pay period:'
       : 'This pay period:';
-    document.getElementById('manualPastBanner').style.display = isCurrent ? 'none' : '';
+    if (this.modalOpen()) document.getElementById('dayEditorTitle').textContent = fmtDateHuman(this.selectedDate, true);
     const strip = document.getElementById('manualDateStrip');
     const todayStr = todayISO();
     const paydays = paydaysInRange(start, end);

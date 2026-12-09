@@ -1,4 +1,8 @@
-const CACHE_NAME = 'moonlighting-v48';
+// Bump CACHE_NAME on every release. It also acts as the release stamp: the page
+// notices sw.js changed (see main.js) and reloads itself when the app is
+// reopened, so nobody has to clear their cache to get an update.
+const CACHE_NAME = 'moonlighting-v52';
+const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -42,21 +46,38 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  if (event.request.url.includes('.supabase.co')) return;
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  if (req.url.includes('.supabase.co')) return;
 
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const fetchPromise = fetch(event.request)
-        .then((response) => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return response;
-        })
-        .catch(() => cached);
-      return cached || fetchPromise;
-    })
-  );
+  const sameOrigin = new URL(req.url).origin === self.location.origin;
+  event.respondWith(sameOrigin ? networkFirst(req) : cacheFirst(req));
 });
+
+// The app's own files: always ask the network first (bypassing the browser's
+// HTTP cache, which GitHub Pages sets to 10 minutes) so a new release shows up
+// on the very next open. The cache is only a fallback for being offline or on
+// a very slow connection, and is refreshed every time the network answers.
+async function networkFirst(req) {
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(req);
+  const network = fetch(req, { cache: 'no-cache' }).then((res) => {
+    if (res.ok) cache.put(req, res.clone());
+    return res;
+  });
+  if (!cached) return network;
+  const slow = new Promise((resolve) => setTimeout(() => resolve(cached), NETWORK_TIMEOUT_MS));
+  return Promise.race([network.catch(() => cached), slow]);
+}
+
+// Third-party files (the Supabase library from a CDN): rarely change, so serve
+// the cached copy and refresh it in the background.
+async function cacheFirst(req) {
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(req);
+  const network = fetch(req).then((res) => {
+    if (res.ok) cache.put(req, res.clone());
+    return res;
+  }).catch(() => cached);
+  return cached || network;
+}

@@ -1,9 +1,38 @@
-// Entry point: load data, wire up tab switching, init each module.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js');
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
   });
 }
+
+// Staying current without clearing the cache. The service worker fetches the
+// app's files from the network first, so closing and reopening the app always
+// loads the newest release. A home-screen app can also sit open in the
+// background for days, so each time it comes back to the foreground we check
+// whether sw.js changed (every release changes it) and, if so, reload — unless
+// something is being typed. At most one automatic reload a minute.
+(function keepFresh() {
+  const stamp = async () => {
+    try {
+      const r = await fetch('sw.js', { method: 'HEAD', cache: 'no-store' });
+      return r.headers.get('etag') || r.headers.get('last-modified');
+    } catch (e) { return null; }
+  };
+  let loadedStamp = null;
+  stamp().then(s => { loadedStamp = s; });
+
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible' || !loadedStamp) return;
+    navigator.serviceWorker?.getRegistration().then(reg => reg && reg.update()).catch(() => {});
+    const now = await stamp();
+    if (!now || now === loadedStamp) return;
+    const el = document.activeElement;
+    if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+    const last = Number(sessionStorage.getItem('lastAutoReload') || 0);
+    if (Date.now() - last < 60000) return;
+    sessionStorage.setItem('lastAutoReload', String(Date.now()));
+    location.reload();
+  });
+})();
 
 // Light/dark toggle — a device-level UI preference, stored locally rather
 // than synced per-account. Applied synchronously in <head> to avoid a flash;

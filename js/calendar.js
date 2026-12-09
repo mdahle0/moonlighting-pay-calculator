@@ -1,4 +1,5 @@
-// Calendar grid rendering + pay-period summary + day detail modal.
+// Calendar grid rendering + pay-period summary. Tapping a day opens the day
+// editor window (ManualEntry.openModal).
 const Calendar = {
   viewYear: new Date().getFullYear(),
   viewMonth: new Date().getMonth(), // 0-indexed
@@ -6,10 +7,6 @@ const Calendar = {
   init() {
     document.getElementById('prevMonth').addEventListener('click', () => this.shiftMonth(-1));
     document.getElementById('nextMonth').addEventListener('click', () => this.shiftMonth(1));
-    document.getElementById('closeDayModal').addEventListener('click', () => this.closeDayModal());
-    document.getElementById('dayModal').addEventListener('click', (e) => {
-      if (e.target.id === 'dayModal') this.closeDayModal();
-    });
     this.render();
   },
 
@@ -126,12 +123,7 @@ const Calendar = {
         ${dayBadgesHtml(dateISO, paydays, holidays, finalPayday(dateISO))}
         ${total > 0 ? `<span class="day-amt money">${fmtMoney(total, true)}</span>` : ''}
       `;
-      cell.addEventListener('click', () => {
-        // Days from a previous pay period get the same itemized grid as
-        // Log a day (steppers per exam type, per site) instead of the modal.
-        if (dateISO < currentPeriodBounds().start) ManualEntry.openDate(dateISO);
-        else this.openDayModal(dateISO);
-      });
+      cell.addEventListener('click', () => ManualEntry.openModal(dateISO));
       grid.appendChild(cell);
     }
 
@@ -143,126 +135,6 @@ const Calendar = {
       note.innerHTML = `🏁 <b>Last pay period of ${hit.year}</b>: ${fmtDateHuman(hit.start)} – ${fmtDateHuman(hit.end)}, paid ${fmtDateHuman(hit.payday)}. Anything after ${fmtDateHuman(hit.end)} counts toward ${hit.year + 1}.`;
     }
   },
-
-  openDayModal(dateISO) {
-    const modal = document.getElementById('dayModal');
-    document.getElementById('dayModalTitle').textContent = fmtDateHuman(dateISO, true);
-    this.renderDayModalBody(dateISO);
-    modal.classList.add('open');
-  },
-
-  closeDayModal() {
-    document.getElementById('dayModal').classList.remove('open');
-    this.render();
-  },
-
-  renderDayModalBody(dateISO) {
-    const entries = Store.entriesForDate(dateISO);
-    const body = document.getElementById('dayModalBody');
-    const total = entries.reduce((s, e) => s + e.amount, 0);
-
-    const rows = entries.map(e => `
-      <div class="entry-row" data-id="${e.id}">
-        <div class="entry-main">
-          <span class="entry-site">${escapeHtml(e.site)}</span>
-          <span class="entry-exam">${escapeHtml(e.examType)} &times; ${e.count}</span>
-        </div>
-        <div class="entry-amt money">${fmtMoney(e.amount)}</div>
-        <button class="icon-btn delete-entry" aria-label="Delete">&times;</button>
-      </div>
-    `).join('');
-
-    body.innerHTML = `
-      ${entries.length ? `<div class="entry-list">${rows}</div>` : '<p class="muted">No entries yet for this day.</p>'}
-      ${entries.length ? `<div class="entry-total">Day total: <strong class="money">${fmtMoney(total)}</strong></div>` : ''}
-      <hr/>
-      <form id="dayAddForm" class="day-add-form">
-        <div class="form-row">
-          <label>Site
-            <select id="dayAddSite"></select>
-          </label>
-          <label>Exam type
-            <select id="dayAddExamType"></select>
-          </label>
-        </div>
-        <div class="form-row">
-          <label># of exams
-            <input type="number" id="dayAddCount" min="1" step="1" value="1" required />
-          </label>
-          <label>Amount
-            <input type="text" id="dayAddAmount" disabled />
-          </label>
-        </div>
-        <button type="submit" class="primary-btn">Add entry</button>
-      </form>
-      <hr/>
-      <form id="quickTotalForm" class="quick-total-form">
-        <label>Or just log a total for the day
-          <input type="number" id="quickTotalAmount" min="0" step="0.01" placeholder="e.g. 450.00" />
-        </label>
-        <button type="submit" class="secondary-btn">Add total</button>
-      </form>
-    `;
-
-    body.querySelectorAll('.delete-entry').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const id = e.target.closest('.entry-row').dataset.id;
-        Store.removeEntry(id);
-        this.renderDayModalBody(dateISO);
-      });
-    });
-
-    const siteSel = document.getElementById('dayAddSite');
-    const examSel = document.getElementById('dayAddExamType');
-    const countInput = document.getElementById('dayAddCount');
-    const amountInput = document.getElementById('dayAddAmount');
-
-    populateSiteSelect(siteSel);
-    const refreshExamOptions = () => {
-      populateExamTypeSelect(examSel, siteSel.value);
-      refreshAmount();
-    };
-    const refreshAmount = () => {
-      const rate = Store.rateFor(siteSel.value, examSel.value);
-      const count = parseInt(countInput.value, 10) || 0;
-      amountInput.value = rate != null ? fmtMoney(rate * count) : '';
-    };
-
-    siteSel.addEventListener('change', refreshExamOptions);
-    examSel.addEventListener('change', refreshAmount);
-    countInput.addEventListener('input', refreshAmount);
-    refreshExamOptions();
-
-    document.getElementById('dayAddForm').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const siteId = siteSel.value;
-      const site = Store.getSite(siteId);
-      const examType = examSel.value;
-      const count = parseInt(countInput.value, 10);
-      const rate = Store.rateFor(siteId, examType);
-      if (!site || !examType || !count || rate == null) return;
-      Store.addEntry({
-        date: dateISO,
-        site: site.name,
-        examType,
-        count,
-        rate,
-        amount: rate * count
-      });
-      this.renderDayModalBody(dateISO);
-    });
-
-    document.getElementById('quickTotalForm').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const input = document.getElementById('quickTotalAmount');
-      const amount = parseFloat(input.value);
-      if (!amount || amount <= 0) return;
-      Store.setDayForSite(dateISO, 'Quick total', [
-        { examType: 'Day total', count: 1, rate: amount, amount }
-      ]);
-      this.renderDayModalBody(dateISO);
-    });
-  }
 };
 
 function currentPeriodBounds(refDateISO) {
