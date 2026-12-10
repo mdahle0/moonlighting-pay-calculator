@@ -65,6 +65,8 @@ function defaultData() {
       // Settings > Goals: the hour (local time) from which today counts as a
       // finished day for pace. 24 = midnight (today never finishes early).
       dayEndHour: 18,
+      // Settings > Goals: a fixed daily goal in dollars; 0 = automatic (today's share of the pay period goal).
+      dailyGoal: 0,
       // Goals that have already celebrated, keyed type:period (null = not yet seeded).
       celebratedGoals: null,
       displayName: '',

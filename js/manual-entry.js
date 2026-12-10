@@ -160,6 +160,31 @@ const ManualEntry = {
 
     const periodTotal = Store.entriesInRange(start, end).reduce((s, e) => s + e.amount, 0);
     document.getElementById('manualPeriodTotal').textContent = fmtMoney(periodTotal);
+    this.renderPeriodLine();
+  },
+
+  // The line under the date strip: today's target bar on the left, the current
+  // pay period total on the right, colored like the Pay period goal bar (solid
+  // green with a check once the goal is met). Only for the current pay period.
+  renderPeriodLine() {
+    const right = document.getElementById('manualPeriodRight');
+    const check = document.getElementById('manualPeriodCheck');
+    const mini = document.getElementById('manualDaily');
+    right.className = 'period-total-right';
+    check.hidden = true;
+    mini.hidden = true;
+    if (this.viewingPast) return;
+    const state = Dashboard.periodLineState();
+    if (state.status) right.classList.add('status-' + state.status);
+    check.hidden = state.status !== 'met';
+    const d = state.daily;
+    if (!d || this.selectedDate !== todayISO()) return;
+    const sfx = d.status ? ' status-' + d.status : '';
+    mini.hidden = false;
+    mini.innerHTML = d.mode === 'next'
+      ? `<div class="daily-mini-text">Next workday <span class="money">${fmtWhole(d.target)}</span></div>`
+      : `<div class="daily-mini-text${sfx}">Today <span class="money">${fmtWhole(d.earned)} / ${fmtWhole(d.target)}</span>${d.hit ? ' \u2713' : ''}</div>
+         <div class="goal-bar-track"><div class="goal-bar-fill${sfx}" style="width:${d.pct}%"></div></div>`;
   },
 
   renderGrid() {

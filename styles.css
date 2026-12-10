@@ -164,6 +164,7 @@ main { flex: 1; padding: 10px 16px calc(var(--safe-bottom, 0px) + 64px); }
    on a phone screen. */
 .dashboard-mount:empty { display: none; }
 .dashboard-card {
+  position: relative;
   background: var(--surface);
   border-radius: var(--radius);
   padding: 8px 12px;
@@ -345,16 +346,16 @@ body.hide-amounts .money { filter: blur(6px); user-select: none; }
 
 /* Stepper: bigger tap targets than a bare number input's native spinner,
    sized to still fit on the same line as the exam name/rate/amount. */
-.stepper { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.stepper { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
 .stepper-btn {
-  width: 26px;
-  height: 26px;
+  width: 52px;
+  height: 30px;
   flex-shrink: 0;
-  border-radius: 7px;
+  border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
@@ -694,7 +695,7 @@ input:disabled::placeholder { color: var(--muted); }
 .day-editor-done { width: 100%; margin-top: 4px; }
 
 /* Collapsible hub: tap the payday line */
-.dash-payday-row { position: relative; cursor: pointer; -webkit-tap-highlight-color: transparent; padding: 6px 22px 6px 0; margin-top: -6px; }
+.dash-payday-row { position: relative; cursor: pointer; -webkit-tap-highlight-color: transparent; padding: 6px 52px 6px 0; margin-top: -6px; }
 .dash-chevron { position: absolute; right: 2px; top: 50%; margin-top: -3px; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid var(--accent); transition: transform 0.15s; }
 .dashboard-card.collapsed .dash-chevron { transform: rotate(-90deg); }
 .dashboard-card.collapsed .dash-payday-row { margin-bottom: -6px; }
@@ -740,3 +741,27 @@ body.hub-collapsed[data-tab="log"] .profile-row { display: none; }
 .collapsible > summary::after { content: '\25B8'; color: var(--muted); font-size: 14px; }
 .collapsible[open] > summary::after { content: '\25BE'; }
 .collapsible[open] > summary { margin-bottom: 12px; }
+
+/* Log a day: today's target (left) and the pay period total (right) */
+.period-total-repeat { display: flex; align-items: center; justify-content: space-between; gap: 14px; text-align: right; }
+.daily-mini { flex: 1 1 0; min-width: 0; text-align: left; }
+.daily-mini-text { font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.period-total-right { margin-left: auto; flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; font-size: 11px; font-weight: 600; line-height: 1.25; }
+.period-total-amt { font-size: 15px; }
+.period-total-right strong { color: inherit; }
+.period-check { margin-left: 4px; font-weight: 700; }
+.period-total-right.status-early, .daily-mini-text.status-early { color: var(--pace-blue-text); }
+.period-total-right.status-green, .daily-mini-text.status-green { color: var(--pace-green-text); }
+.period-total-right.status-yellow, .daily-mini-text.status-yellow { color: var(--pace-yellow-text); }
+.period-total-right.status-orange, .daily-mini-text.status-orange { color: var(--pace-orange-text); }
+.period-total-right.status-red, .daily-mini-text.status-red { color: var(--pace-red-text); }
+.period-total-right.status-met, .daily-mini-text.status-met { color: var(--success); }
+.period-total-right:not([class*="status-"]) strong { color: var(--text); }
+
+/* Hub corner button: jumps to Settings > Goals */
+.dash-goals-btn { position: absolute; top: 11px; right: 22px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; padding: 0; border: none; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.dash-goals-btn:active { background: var(--accent-soft); color: var(--accent); }
+#goalsCard { scroll-margin-top: 80px; }
+
+/* Very narrow phones: keep room for the exam names */
+@media (max-width: 340px) { .stepper-btn { width: 44px; } }
