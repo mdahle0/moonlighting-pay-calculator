@@ -16,6 +16,7 @@ const Dashboard = {
       const header = el.querySelector('.dash-payday-row');
       const toggle = () => { this.collapsed = !this.collapsed; this.render(); };
       header.addEventListener('click', toggle);
+      el.querySelector('.dash-goals-btn').addEventListener('click', () => this.openGoalSettings());
       header.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
       });
@@ -224,7 +225,57 @@ const Dashboard = {
     const takeHomePct = Number(settings.takeHomePercent) || 0;
     const paydayTakeHome = takeHomePct > 0 ? estimateTakeHome(paydayPeriodTotal) : null;
 
-    return { finalPaycheckYear, periodTotal, paydayPeriodTotal, paydayTakeHome, takeHomePct, payday, isPeriodOver, ytdTotal, goalResults };
+    const daily = this.dailyTarget(goalResults.find(g => g.type === 'payPeriod'));
+
+    return { finalPaycheckYear, periodTotal, paydayPeriodTotal, paydayTakeHome, takeHomePct, payday, isPeriodOver, ytdTotal, goalResults, daily };
+  },
+
+  // Today's share of the pay period goal. Fixed for the whole day: what was
+  // left of the goal when today began, spread over the workdays left including
+  // today, so it doesn't move as you log exams. Once today is done (past the
+  // end-of-day hour) or isn't a workday, it becomes the next workday's target
+  // instead. null when there's no pay period goal, the goal is already met, or
+  // no workday is left. `pp` is the pay period goal's result from goalResults.
+  dailyTarget(pp) {
+    // Settings > Goals > Daily goal replaces the automatic share when set.
+    const manual = Number(Store.getSettings().dailyGoal) || 0;
+    const hasGoal = !!pp && pp.amount > 0;
+    if (!hasGoal && !manual) return null;
+    const todayStr = todayISO();
+    const bounds = currentPeriodBounds();
+    const earned = Store.totalForDate(todayStr);
+    const base = hasGoal && pp.status && pp.status !== 'met' ? pp.status : 'early';
+    const todayCounts = availableDays(todayStr, todayStr, true) > 0;
+    const finished = this.lastFinishedDay() === todayStr;
+
+    if (todayCounts && !finished) {
+      let target = manual;
+      if (!manual) {
+        const startLeft = pp.amount - (pp.current - earned);
+        if (startLeft <= 0) return null; // the goal was already met before today
+        target = startLeft / availableDays(todayStr, bounds.end, true);
+      }
+      const hit = earned >= target - 0.005;
+      return {
+        mode: 'today', earned, target, hit,
+        pct: target > 0 ? Math.min(100, earned / target * 100) : 100,
+        status: hit ? 'met' : base
+      };
+    }
+    if (manual) return { mode: 'next', target: manual, status: base };
+    const left = pp.amount - pp.current;
+    if (left <= 0) return null;
+    const days = availableDays(dayAfter(todayStr), bounds.end, true);
+    if (!days) return null;
+    return { mode: 'next', target: left / days, status: base };
+  },
+
+  // What the Log a day line under the date strip shows: the pay period goal's
+  // color (null if there's no pay period goal) and the daily target.
+  periodLineState() {
+    const data = this.computeData();
+    const pp = data.goalResults.find(g => g.type === 'payPeriod');
+    return { status: pp ? pp.status : null, daily: data.daily };
   },
 
   computeGoalResult(goal, totals) {
@@ -310,9 +361,15 @@ const Dashboard = {
       return isoDate(new Date(d.getFullYear(), d.getMonth() + 1, d.getDate()));
     })() : null;
     const tooEarly = isYear ? todayStr < yearStartPlusMonth : elapsed < 2;
-    if (tooEarly) return { status: 'early', text: 'Too early to tell' };
 
     const left = goalAmount - current;
+    // What the bar says: dollars left and how many days are still to work
+    // (today counts until the end-of-day hour). The per-day need lives on the
+    // daily target bar, which doesn't shift as today's earnings come in.
+    const unit = isYear ? 'day' : 'workday';
+    const leftText = `${fmtWhole(left)} left \u00b7 ${remaining} ${unit}${remaining === 1 ? '' : 's'} to go`;
+    if (tooEarly) return { status: 'early', text: remaining ? leftText : `${fmtWhole(left)} left` };
+
     if (!remaining) {
       // Weekday-only goals (pay period, month): when only weekend days are left,
       // say so instead of calling it a miss, since a weekend might still deliver.
@@ -328,8 +385,7 @@ const Dashboard = {
     const ratio = perDay > 0 ? required / perDay : Infinity;
 
     const status = ratio <= 0.9 ? 'green' : ratio <= 1 ? 'yellow' : ratio <= 1.2 ? 'orange' : 'red';
-    const pct = isFinite(ratio) ? ` \u00b7 ${Math.round(ratio * 100)}% of usual` : '';
-    return { status, text: `Need ${fmtWhole(required)}/day${pct}` };
+    return { status, text: leftText };
   },
 
   // Where the year is headed if you keep earning at your average pace so far:
@@ -352,6 +408,12 @@ const Dashboard = {
     return { projected: perDay * total, ytd, perDay, total, elapsed };
   },
 
+  // The corner button: jump to the Goals card in Settings.
+  openGoalSettings() {
+    document.querySelector('.tab-btn[data-tab="settings"]').click();
+    document.getElementById('goalsCard').scrollIntoView({ block: 'start' });
+  },
+
   buildHTML(data) {
     const paydayAmt = data.isPeriodOver
       ? `${fmtMoney(data.paydayPeriodTotal)} estimated`
@@ -368,9 +430,8 @@ const Dashboard = {
     const goalsHtml = data.goalResults.length ? `<div class="goals-row">${goalRows}</div>` : '';
 
     const details = `
-        ${data.finalPaycheckYear || data.paydayTakeHome != null ? `<div class="dash-sub-row">
-          ${data.finalPaycheckYear ? `<span class="dash-final">🏁 Last paycheck of ${data.finalPaycheckYear}</span>` : ''}
-          ${data.paydayTakeHome != null ? `<span class="dash-takehome">Take-home ~<span class="money">${fmtWhole(data.paydayTakeHome)}</span> (${data.takeHomePct}%)</span>` : ''}
+        ${data.paydayTakeHome != null ? `<div class="dash-sub-row">
+          <span class="dash-takehome">Take-home ~<span class="money">${fmtWhole(data.paydayTakeHome)}</span> (${data.takeHomePct}%)</span>
         </div>` : ''}
         <div class="stat-row">
           <div class="stat-card">
@@ -387,10 +448,11 @@ const Dashboard = {
     return `
       <div class="dashboard-card${this.collapsed ? ' collapsed' : ''}">
         <div class="dash-payday-row" role="button" tabindex="0" aria-expanded="${!this.collapsed}" title="${this.collapsed ? 'Show details' : 'Hide details'}">
-          <div class="period-label">${this.collapsed ? 'Current pay period' : `Payday · ${fmtDateHuman(data.payday)}`}</div>
-          <div class="dash-payday-amt money">${this.collapsed ? fmtMoney(data.periodTotal) : paydayAmt}</div>
+          <div class="period-label">Payday · ${fmtDateHuman(data.payday)}${data.finalPaycheckYear ? ` <span class="dash-final">· Last of ${data.finalPaycheckYear}</span>` : ''}</div>
+          <div class="dash-payday-amt money">${paydayAmt}</div>
           <span class="dash-chevron"></span>
         </div>
+        <button type="button" class="dash-goals-btn" aria-label="Edit goals in Settings" title="Edit goals in Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
         ${this.collapsed ? '' : details}
       </div>
     `;

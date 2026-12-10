@@ -131,6 +131,14 @@ const Settings = {
       Calendar.render();
       if (typeof Stats !== 'undefined') Stats.render();
     });
+    const dailyGoal = document.getElementById('dailyGoal');
+    const savedDaily = Number(Store.getSettings().dailyGoal) || 0;
+    dailyGoal.value = savedDaily > 0 ? savedDaily : '';
+    dailyGoal.addEventListener('change', () => {
+      Store.updateSettings({ dailyGoal: Math.max(0, parseFloat(dailyGoal.value) || 0) });
+      Calendar.render();
+      ManualEntry.renderDateStrip();
+    });
     document.getElementById('previewConfettiBtn').addEventListener('click', () => Celebrate.play('payPeriod'));
     document.getElementById('previewFireworksBtn').addEventListener('click', () => Celebrate.play('year'));
 

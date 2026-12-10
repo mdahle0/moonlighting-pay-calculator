@@ -91,9 +91,9 @@
             <li><span class="pace-key-swatch status-yellow"></span><span>Yellow: about your usual day (90&ndash;100%)</span></li>
             <li><span class="pace-key-swatch status-orange"></span><span>Orange: up to 20% more than your usual day, or only the weekend is left</span></li>
             <li><span class="pace-key-swatch status-red"></span><span>Red: more than 20% above your usual day, or no days left</span></li>
-            <li><span class="pace-key-swatch status-early"></span><span>Blue: too early to tell</span></li>
+            <li><span class="pace-key-swatch status-early"></span><span>Blue: too early to tell (the bar still shows what&rsquo;s left)</span></li>
           </ul>
-          <p class="muted">&ldquo;Usual&rdquo; is your average per finished day so far. Today counts as unfinished until your end-of-day time in Settings. Vacation days and federal holidays aren&rsquo;t counted.</p>
+          <p class="muted">&ldquo;Usual&rdquo; is your average per finished day so far. Today counts as unfinished until your end-of-day time in Settings. Vacation days and federal holidays aren&rsquo;t counted. The daily target bar uses the same colors and turns solid green once you earn today&rsquo;s share.</p>
         </div>
       </section>
 
@@ -129,7 +129,13 @@
           <form id="manualForm">
             <label class="date-strip-label" id="manualDateLabel">Date (current pay period)</label>
             <div id="manualDateStrip" class="date-strip"></div>
-            <div class="period-total-repeat"><span id="manualPeriodLabel">Current pay period:</span> <strong id="manualPeriodTotal" class="money">$0.00</strong></div>
+            <div class="period-total-repeat">
+              <div id="manualDaily" class="daily-mini" hidden></div>
+              <div id="manualPeriodRight" class="period-total-right">
+                <span id="manualPeriodLabel">Current pay period:</span>
+                <span class="period-total-amt"><strong id="manualPeriodTotal" class="money">$0.00</strong><span id="manualPeriodCheck" class="period-check" hidden>&#10003;</span></span>
+              </div>
+            </div>
             <div id="manualSitesContainer"></div>
             <div id="manualStudiesBreakdown" class="breakdown"></div>
             <div class="day-add-total">
@@ -263,7 +269,7 @@
           </div>
         </div>
 
-        <div class="card">
+        <div class="card" id="goalsCard">
           <h3>Goals</h3>
           <div class="form-row">
             <label>Goal 1
@@ -311,6 +317,9 @@
             </label>
           </div>
           <p class="muted" id="autoGoalNote"></p>
+          <label class="stacked-label">Daily goal (blank = automatic)
+            <input type="number" id="dailyGoal" step="1" min="0" placeholder="Automatic" />
+          </label>
           <label class="stacked-label">Today counts as finished at
             <select id="dayEndHour">
               <option value="12">Noon</option>
