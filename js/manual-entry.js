@@ -175,16 +175,19 @@ const ManualEntry = {
     mini.hidden = true;
     if (this.viewingPast) return;
     const state = Dashboard.periodLineState();
-    if (state.status) right.classList.add('status-' + state.status);
+    // Green is saved for a met goal: a comfortable pace ('green') stays uncolored,
+    // so the total only turns green (with a check) once the goal is reached.
+    if (state.status && state.status !== 'green') right.classList.add('status-' + state.status);
     check.hidden = state.status !== 'met';
     const d = state.daily;
     if (!d || this.selectedDate !== todayISO()) return;
-    const sfx = d.status ? ' status-' + d.status : '';
     mini.hidden = false;
+    // The bar shifts from red to green as today's target fills (not tied to the
+    // pay period goal's pace color).
     mini.innerHTML = d.mode === 'next'
       ? `<div class="daily-mini-text">Next workday <span class="money">${fmtWhole(d.target)}</span></div>`
-      : `<div class="daily-mini-text${sfx}">Today <span class="money">${fmtWhole(d.earned)} / ${fmtWhole(d.target)}</span>${d.hit ? ' \u2713' : ''}</div>
-         <div class="goal-bar-track"><div class="goal-bar-fill${sfx}" style="width:${d.pct}%"></div></div>`;
+      : `<div class="daily-mini-text${d.hit ? ' status-met' : ''}">Today <span class="money">${fmtWhole(d.earned)} / ${fmtWhole(d.target)}</span>${d.hit ? ' \u2713' : ''}</div>
+         <div class="goal-bar-track"><div class="goal-bar-fill" style="width:${d.pct}%;background:${Dashboard.progressColor(d.pct, d.hit)}"></div></div>`;
   },
 
   renderGrid() {

@@ -11,10 +11,10 @@ const RELEASES = [
     id: '2026-12-daily-target',
     title: "What's new",
     items: [
-      '<b>Daily target:</b> a new bar shows today\u2019s share of your pay period goal. It stays fixed all day while you log exams, then turns green with a check once you hit it. You\u2019ll find it next to your pay period total under the dates on the Log a day tab.',
-      '<b>The pay period total</b> under the dates now matches the color of the Pay period bar, and turns solid green with a check when the goal is hit.',
-      '<b>Goal bars show dollars left</b>, like "$3,640 left \u00b7 2 workdays to go," instead of dollars per day. The collapsed hub shows your next paycheck again, and the last paycheck of the year is labeled in text next to the payday date.',
-      '<b>Set your own daily goal</b> under Settings \u2192 Goals (leave it blank to keep the automatic one). The new button in the hub\u2019s top corner jumps straight to your goals, and the + and \u2212 buttons on the exam rows are bigger.'
+      '<b>Daily target:</b> a new bar shows today\u2019s share of your pay period goal. It stays fixed all day while you log exams, shifts from red through orange and yellow to green as you fill it, and turns solid green with a check once you hit it. You\u2019ll find it next to your pay period total under the dates on the Log a day tab.',
+      '<b>The pay period total</b> under the dates changes color if you fall behind pace, and turns solid green with a check when the goal is hit.',
+      '<b>Goal bars say how you\u2019re doing</b>, like "Ahead of pace by $692 (3%)" or "Behind pace by $502 (2%)." The collapsed hub shows your next paycheck again, and the last paycheck of the year is labeled in text next to the payday date.',
+      '<b>Set your own daily goal</b> under Settings \u2192 Goals (leave it blank to keep the automatic one). The new button in the hub\u2019s bottom-right corner jumps straight to your goals, and the + and \u2212 buttons on the exam rows are bigger.'
     ],
     action: { label: 'Open Log a day', tab: 'log' }
   },

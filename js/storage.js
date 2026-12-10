@@ -6,7 +6,7 @@ function defaultData() {
     rateGroups: {
       louisville: {
         name: 'Louisville',
-        rates: { 'LDCT': 90, 'CT': 105, 'CT multiphase or CTA': 125, 'CT Runoff': 200, 'MR': 125, 'US': 50, 'XR': 20, 'DEXA': 30, 'Fluoro Assist': 15 }
+        rates: { 'LDCT': 90, 'CT': 105, 'CTA/CT multiphase': 125, 'CT Runoff': 200, 'MR': 125, 'US': 50, 'XR': 20, 'DEXA': 30, 'Fluoro Assist': 15 }
       },
       other: {
         name: 'Memphis / Mountain Home / Lexington / Tennessee Valley',
@@ -21,7 +21,7 @@ function defaultData() {
       { id: 'tennessee-valley', name: 'Tennessee Valley (Nashville)', rateGroupId: 'other' }
     ],
     entries: [],
-    schemaVersion: 6,
+    schemaVersion: 7,
     examLabels: {
       'LDCT': 'Low-dose CT',
       'CT Runoff': 'CT runoff (vascular)',
@@ -259,6 +259,30 @@ const Store = {
       const st = this.data.settings;
       if (st.yearMode !== 'custom' && !st.yearStart && !st.yearEnd) st.yearMode = 'custom';
       this.data.schemaVersion = 6;
+    }
+    // One-time migration (schema v7): "CT multiphase or CTA" shortened to
+    // "CTA/CT multiphase" so it fits on one line in the exam grid. Renames the
+    // exam type everywhere it's used as a key (like the v4 rename above),
+    // keeping each rate list's order.
+    if (priorSchemaVersion < 7) {
+      const oldName = 'CT multiphase or CTA';
+      const newName = 'CTA/CT multiphase';
+      const renameKey = (obj) => {
+        if (!obj || !(oldName in obj)) return obj;
+        return Object.fromEntries(Object.entries(obj).map(([k, v]) => [k === oldName ? newName : k, v]));
+      };
+      for (const group of Object.values(this.data.rateGroups)) {
+        group.rates = renameKey(group.rates);
+        if (group.examOrder) group.examOrder = group.examOrder.map(t => t === oldName ? newName : t);
+      }
+      for (const site of this.data.sites) {
+        if (site.rateOverrides) site.rateOverrides = renameKey(site.rateOverrides);
+      }
+      this.data.examLabels = renameKey(this.data.examLabels);
+      for (const e of this.data.entries) {
+        if (e.examType === oldName) e.examType = newName;
+      }
+      this.data.schemaVersion = 7;
     }
   },
 
