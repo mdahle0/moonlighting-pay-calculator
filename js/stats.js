@@ -3,6 +3,9 @@
 // of the week. Everything here is read from the logged entries, so it covers
 // exams logged in the app (not the Settings "year to date so far" baseline),
 // except the pace figures, which use the same year-to-date as the Dashboard.
+// Title of the card that tracks the Year goal (before and after it is hit).
+const CARD = 'Yearly goal tracker';
+
 const Stats = {
   render() {
     const el = document.getElementById('statsBody');
@@ -15,14 +18,17 @@ const Stats = {
 
     const sections = [
       this.paceCard(settings, yb, todayStr),
-      this.paidThisMonthCard(todayStr),
+      this.payPerMonthCard(),
       this.periodsCard(yb, todayStr),
       this.daysCard(entries),
-      this.breakdownCard('By site', entries, e => e.site === 'Other' ? otherGroupLabel() : e.site),
-      this.breakdownCard('By exam type', entries, e => e.examType),
+      this.breakdownCard('Earnings by site', entries, e => e.site === 'Other' ? otherGroupLabel() : e.site),
+      this.breakdownCard('Earnings by exam type', entries, e => e.examType),
       this.weekdayCard(entries)
     ];
-    el.innerHTML = sections.join('');
+    const yr = iso => parseISO(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    const intro = `<p class="muted stats-intro">Your year: ${yr(yb.start)} – ${yr(yb.end)}. ` +
+      'Everything below comes from the exams you logged in the app, except the Yearly goal tracker, which starts from your year-to-date total.</p>';
+    el.innerHTML = intro + sections.join('');
   },
 
   row(label, value, cls) {
@@ -33,52 +39,82 @@ const Stats = {
     return `<div class="card"><h3>${title}</h3>${body}${note ? `<p class="muted stat-note">${note}</p>` : ''}</div>`;
   },
 
-  // Needed per day to still hit the Year goal vs. your average, plus take-home.
+  // Yearly goal tracker card: what's left of the Year goal, spread over the working days and
+  // the pay periods that remain. "Working days" are every day not on vacation
+  // or a federal holiday (weekends count: you can read whenever you like).
+  // Pay periods remaining include the current one; its share is measured from
+  // where year-to-date stood when it began, so the figure is the average gross
+  // each remaining paycheck needs to be.
   paceCard(settings, yb, todayStr) {
-    const p = Dashboard.projectYear();
     const yearGoal = (settings.goals || []).find(g => g.type === 'year' && g.amount > 0);
-    let body = '';
-    if (yearGoal) {
-      const ytd = Dashboard.computeYTD();
-      const left = availableDays(dayAfter(todayStr), yb.end, false);
-      if (ytd >= yearGoal.amount) body += this.row('Year goal', 'Reached', 'ahead');
-      else if (!left) body += this.row('Left to reach goal', fmtWhole(yearGoal.amount - ytd));
-      else {
-        body += this.row('Needed per day from here', fmtWhole((yearGoal.amount - ytd) / left));
-        if (p) body += this.row('Your average per day', fmtWhole(p.perDay));
-        body += this.row('Days left', String(left));
-      }
-    } else {
-      body += '<p class="muted">Set a Year goal in Settings to see what you need per day.</p>';
+    if (!yearGoal) return this.card(CARD, '<p class="muted">Set a Year goal in Settings to see your pace.</p>');
+    const goal = yearGoal.amount;
+    const ytd = Dashboard.computeYTD();
+    let body = this.row('Goal', fmtWhole(goal));
+    if (ytd >= goal) {
+      // Goal hit: show when, and how far ahead of the year's pace that was.
+      const hit = Dashboard.yearGoalHit(goal);
+      const proj = Dashboard.projectYear();
+      const projRow = proj ? this.row('Projected year-end total', fmtWhole(proj.projected)) : '';
+      if (!hit) return this.card(CARD, body + this.row('Goal reached', fmtWhole(ytd - goal) + ' over', 'ahead') + projRow);
+      const date = parseISO(hit.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+      const ahead = availableDays(dayAfter(hit.date), yb.end, false);
+      return this.card(CARD,
+        body + this.row('Date hit', hit.approx ? `By ${date}` : date, 'ahead') +
+        this.row('Days ahead of pace', String(ahead), 'ahead') + projRow,
+        'Days ahead counts the working days between the day you hit the goal and the end of the year (vacation and federal holidays left out).' +
+        (hit.approx ? ' Your Settings year-to-date figure already covered the goal, so the exact day is on or before that date.' : ''));
     }
-    const pct = Number(settings.takeHomePercent) || 0;
-    if (p && pct > 0) {
-      body += this.row(`Projected take-home (${pct}%)`, fmtWhole(p.projected * pct / 100));
+    const left = availableDays(dayAfter(todayStr), yb.end, false);
+    const periodsLeft = (() => {
+      let n = 0;
+      for (let p = currentPeriodBounds(todayStr); p.start <= yb.end; p = currentPeriodBounds(dayAfter(p.end))) n++;
+      return n;
+    })();
+    const current = currentPeriodBounds(todayStr);
+    const earnedThisPeriod = Store.entriesInRange(current.start > yb.start ? current.start : yb.start, todayStr)
+      .reduce((s, e) => s + e.amount, 0);
+
+    body += this.row('Working days left to hit goal', String(left));
+    body += left ? this.row('Average needed per working day', fmtWhole((goal - ytd) / left))
+                 : this.row('Left to reach goal', fmtWhole(goal - ytd));
+    if (periodsLeft) {
+      body += this.row('Average needed per remaining pay period', fmtWhole((goal - (ytd - earnedThisPeriod)) / periodsLeft));
     }
-    return this.card('Pace', body, 'Days exclude vacation and federal holidays.');
+    // Where the year ends up if you keep earning at your average so far.
+    const proj = Dashboard.projectYear();
+    if (proj) body += this.row('Projected year-end total', fmtWhole(proj.projected));
+    const per = periodsLeft ? ` ${periodsLeft} pay ${periodsLeft === 1 ? 'period remains' : 'periods remain'}, counting the current one.` : '';
+    return this.card(CARD, body, 'Working days leave out vacation and federal holidays. The projection keeps your average per working day so far.' + per);
   },
 
-  // Paychecks that land in the current month (vs. Month to date, which counts
-  // exams by the day they were worked).
-  paidThisMonthCard(todayStr) {
-    const d = parseISO(todayStr);
-    const monthStart = isoDate(new Date(d.getFullYear(), d.getMonth(), 1));
-    const monthEnd = isoDate(new Date(d.getFullYear(), d.getMonth() + 1, 0));
-    const lengthDays = Store.getSettings().periodType === 'weekly' ? 7 : 14;
-    let paid = 0, coming = 0, n = 0;
-    for (const payday of [...paydaysInRange(monthStart, monthEnd)].sort()) {
-      const end = isoDate(addCalendarDays(parseISO(payday), -6));
-      const start = isoDate(addCalendarDays(parseISO(end), -(lengthDays - 1)));
-      const amt = Store.entriesInRange(start, end).reduce((s, e) => s + e.amount, 0);
-      n++;
-      if (payday <= todayStr) paid += amt; else coming += amt;
+  // Gross pay for each month of the year, grouped by the month each paycheck is
+  // paid (its Friday payday), with the number of paychecks in parentheses. Uses
+  // the same per-paycheck amounts as the Pay history tab, including any you
+  // adjusted there, so the year total here matches that tab.
+  payPerMonthCard() {
+    const rows = Paychecks.periodsThisYear().rows.slice().reverse();   // oldest first
+    if (!rows.length) return this.card('Pay per month', '<p class="muted">Shows after your first pay period of the year.</p>');
+    const months = [];
+    for (const r of rows) {
+      const key = r.payday.slice(0, 7);
+      let m = months[months.length - 1];
+      if (!m || m.key !== key) { m = { key, payday: r.payday, total: 0, n: 0 }; months.push(m); }
+      m.total += r.gross; m.n++;
     }
-    const monthName = d.toLocaleDateString(undefined, { month: 'long' });
-    return this.card(`Paid in ${monthName}`,
-      this.row(`Paychecks (${n})`, fmtMoney(paid + coming)) +
-      this.row('Already paid', fmtMoney(paid)) +
-      (coming > 0 ? this.row('Still to come', fmtMoney(coming)) : ''),
-      'Gross, by payday. "Month to date" on the Calendar counts exams by the day you read them instead.');
+    const firstYear = parseISO(months[0].payday).getFullYear();
+    const count = n => `${n} ${n === 1 ? 'paycheck' : 'paychecks'}`;
+    const label = m => {
+      const d = parseISO(m.payday);
+      const name = d.toLocaleDateString(undefined, { month: 'long' });
+      return d.getFullYear() === firstYear ? name : `${name} ${d.getFullYear()}`;
+    };
+    const total = months.reduce((s, m) => s + m.total, 0);
+    const body = months.map(m => this.row(label(m), `${fmtMoney(m.total)} <span class="stat-count">(${count(m.n)})</span>`)).join('') +
+      this.row('Year total', `${fmtMoney(total)} <span class="stat-count">(${count(rows.length)})</span>`, 'stat-total-line');
+    const inProgress = rows.some(r => r.inProgress);
+    return this.card('Pay per month', body,
+      'Gross pay by the month each paycheck is paid, matching the Pay history tab' + (inProgress ? '. The current pay period is still in progress.' : '.'));
   },
 
   periodsCard(yb, todayStr) {
@@ -91,16 +127,16 @@ const Stats = {
       if (p.start < yb.start || p.end > yb.end || p.start < from) continue;
       rows.push({ ...p, total: Store.entriesInRange(p.start, p.end).reduce((s, e) => s + e.amount, 0) });
     }
-    if (!rows.length) return this.card('Pay periods', '<p class="muted">Shows after your first full pay period of the year.</p>');
+    if (!rows.length) return this.card('Pay periods this year', '<p class="muted">Shows after your first full pay period of the year.</p>');
     const avg = rows.reduce((s, r) => s + r.total, 0) / rows.length;
     const best = rows.reduce((a, b) => (b.total > a.total ? b : a));
     const worst = rows.reduce((a, b) => (b.total < a.total ? b : a));
     const span = r => `${fmtDateHuman(r.start)} – ${fmtDateHuman(r.end)}`;
-    return this.card('Pay periods',
+    return this.card('Pay periods this year',
       this.row('Average per period', fmtMoney(avg)) +
-      this.row(`Best (${span(best)})`, fmtMoney(best.total)) +
-      this.row(`Lowest (${span(worst)})`, fmtMoney(worst.total)),
-      `Across ${rows.length} completed ${rows.length === 1 ? 'period' : 'periods'} this year.`);
+      this.row(`Best period (${span(best)})`, fmtMoney(best.total)) +
+      this.row(`Lowest period (${span(worst)})`, fmtMoney(worst.total)),
+      `Across ${rows.length} completed ${rows.length === 1 ? 'pay period' : 'pay periods'} logged in the app.`);
   },
 
   daysCard(entries) {
@@ -111,7 +147,7 @@ const Stats = {
     const total = days.reduce((s, [, a]) => s + a, 0);
     const best = days.reduce((a, b) => (b[1] > a[1] ? b : a));
     return this.card('Days worked',
-      this.row('Days with exams logged', String(days.length)) +
+      this.row('Days worked this year', String(days.length)) +
       this.row('Average per day worked', fmtMoney(total / days.length)) +
       this.row(`Best day (${fmtDateHuman(best[0])})`, fmtMoney(best[1])));
   },
@@ -135,7 +171,7 @@ const Stats = {
     const top = items.slice(0, 6);
     const rest = items.slice(6).reduce((s, [, a]) => s + a, 0);
     if (rest > 0) top.push(['Everything else', rest]);
-    return this.card(title, this.bars(top, total));
+    return this.card(title, this.bars(top, total), 'Dollars and share of everything logged this year.');
   },
 
   weekdayCard(entries) {
@@ -147,12 +183,12 @@ const Stats = {
     }
     const avgs = sums.map((s, i) => (days[i].size ? s / days[i].size : 0));
     const max = Math.max(...avgs);
-    if (!(max > 0)) return this.card('Average by day of the week', '<p class="muted">Nothing logged yet this year.</p>');
+    if (!(max > 0)) return this.card('Average earned by day of the week', '<p class="muted">Nothing logged yet this year.</p>');
     const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    return this.card('Average by day of the week', avgs.map((a, i) => `
+    return this.card('Average earned by day of the week', avgs.map((a, i) => `
       <div class="stat-bar-row">
         <div class="stat-line"><span>${names[i]}</span><span class="money">${days[i].size ? fmtWhole(a) : '—'}${days[i].size ? ` · ${days[i].size} ${days[i].size === 1 ? 'day' : 'days'}` : ''}</span></div>
         <div class="goal-bar-track"><div class="goal-bar-fill stat-bar" style="width:${max > 0 ? a / max * 100 : 0}%"></div></div>
-      </div>`).join(''), 'Average on days you logged something.');
+      </div>`).join(''), 'Average on the days you logged something, and how many days each average is based on.');
   }
 };

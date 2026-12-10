@@ -8,6 +8,18 @@
 // opens the latest release any time.
 const RELEASES = [
   {
+    id: '2026-12-day-editor',
+    title: "What's new",
+    items: [
+      '<b>Tap any day on the Calendar</b> to edit it in a window with the same exam grid as Log a day, for past and future pay periods too.',
+      '<b>Vacation days:</b> open any day on the Calendar tab and check "Vacation day" at the top of that day\u2019s window, or add vacation under the Settings tab. Vacation days are left out of your pace, and the day shows a \ud83e\uddf3 on the Calendar.',
+      '<b>Stats tab:</b> a new <b>Pay per month</b> list and a <b>Yearly goal tracker</b> with days left, what you need per day and per pay period, your projected year-end total, and the date you hit your goal.',
+      '<b>Collapsible top hub:</b> tap the payday line to shrink it. It is always open when the app starts.',
+      'The light/dark button now floats in the bottom-right corner, and new versions load the next time you open the app (no cache clearing).'
+    ],
+    action: { label: 'Open the Calendar', tab: 'calendar' }
+  },
+  {
     id: '2026-12-year-update',
     title: "What's new",
     items: [

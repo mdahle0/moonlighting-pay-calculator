@@ -21,6 +21,12 @@ const ManualEntry = {
     document.getElementById('dayEditorModal').addEventListener('click', (e) => {
       if (e.target.id === 'dayEditorModal') this.closeModal();
     });
+    document.getElementById('dayVacationCheck').addEventListener('change', (e) => {
+      setVacationDay(this.selectedDate, e.target.checked);
+      Settings.renderVacations();
+      this.renderDateStrip();
+      Calendar.render();
+    });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.modalOpen()) this.closeModal();
     });
@@ -108,7 +114,10 @@ const ManualEntry = {
     document.getElementById('manualPeriodLabel').textContent = isCurrent
       ? 'Current pay period:'
       : 'This pay period:';
-    if (this.modalOpen()) document.getElementById('dayEditorTitle').textContent = fmtDateHuman(this.selectedDate, true);
+    if (this.modalOpen()) {
+      document.getElementById('dayEditorTitle').textContent = fmtDateHuman(this.selectedDate, true);
+      document.getElementById('dayVacationCheck').checked = isVacationDay(this.selectedDate);
+    }
     const strip = document.getElementById('manualDateStrip');
     const todayStr = todayISO();
     const paydays = paydaysInRange(start, end);

@@ -48,6 +48,25 @@ const Dashboard = {
     return (baselineApplies ? (settings.ytdBaseline || 0) : 0) + sinceBaseline;
   },
 
+  // When the Year goal was reached: the first day the running year-to-date
+  // total (baseline, then each day's logged exams) got to the goal. Returns
+  // { date, approx } — approx is true when the Settings baseline alone already
+  // covered the goal, so the real day is on or before the baseline's as-of
+  // date — or null if the goal hasn't been reached.
+  yearGoalHit(goal) {
+    const settings = Store.getSettings();
+    const { baselineApplies, from } = this.ytdWindow();
+    let total = baselineApplies ? (settings.ytdBaseline || 0) : 0;
+    if (total >= goal) return { date: settings.ytdBaselineDate, approx: true };
+    const byDay = {};
+    for (const e of Store.entriesInRange(from, todayISO())) byDay[e.date] = (byDay[e.date] || 0) + e.amount;
+    for (const date of Object.keys(byDay).sort()) {
+      total += byDay[date];
+      if (total >= goal) return { date, approx: false };
+    }
+    return null;
+  },
+
   // Where year-to-date counting starts: the day after the baseline's as-of
   // date, or the year's first day if the baseline predates the year. The day
   // before the year starts is the last day of the previous year — where
@@ -77,11 +96,12 @@ const Dashboard = {
     const from = period.start > yb.start ? period.start : yb.start;
     const periodEnd = period.end < yb.end ? period.end : yb.end;
 
-    // Year-to-date as of the period's start: today's figure minus whatever
-    // counted toward it from this period so far, so the goal holds steady
-    // all period instead of shrinking as you earn.
-    const countedFrom = this.ytdWindow().from;
-    const sinceStart = Store.entriesInRange(from > countedFrom ? from : countedFrom, todayISO())
+    // Year-to-date as of the period's start: today's figure minus everything
+    // earned in this period so far, so the goal holds steady all period instead
+    // of shrinking as you earn. All of it is subtracted, including days that fall
+    // on or before the baseline's as-of date (the baseline already contains
+    // those), so setting the baseline mid-period doesn't change the goal.
+    const sinceStart = Store.entriesInRange(from, todayISO())
       .reduce((s, e) => s + e.amount, 0);
     const remaining = yearGoal.amount - (this.computeYTD() - sinceStart);
     if (remaining <= 0) return 0;

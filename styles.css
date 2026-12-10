@@ -714,3 +714,17 @@ input:disabled::placeholder { color: var(--muted); }
    unaffected.) */
 body.hub-collapsed[data-tab="calendar"] .profile-row,
 body.hub-collapsed[data-tab="log"] .profile-row { display: none; }
+
+/* Vacation checkbox at the top of the day editor window */
+.vacation-check {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 44px; margin: 0 0 8px; padding: 0 12px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+  font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.vacation-check input { width: 22px; height: 22px; flex-shrink: 0; accent-color: var(--accent); }
+.vacation-check .muted { font-weight: 400; font-size: 12px; }
+
+.stats-intro { margin: 0 0 12px; font-size: 12px; }
+.stat-count { font-weight: 400; color: var(--muted); font-size: 12px; }
+.stat-line.stat-total-line { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; font-weight: 600; }
