@@ -191,7 +191,7 @@ main { flex: 1; padding: 10px 16px calc(var(--safe-bottom, 0px) + 64px); }
 .goal-bar-fill.status-orange { background: var(--pace-orange); }
 .goal-bar-fill.status-red    { background: var(--pace-red); }
 .goal-bar-fill.met, .goal-bar-fill.status-met { background: var(--success); }
-.goal-pace-text { font-size: 11px; margin-top: 3px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.goal-pace-text { font-size: 11px; margin-top: 3px; font-weight: 600; line-height: 1.25; }
 .goal-pace-text.status-early  { color: var(--pace-blue-text); }
 .goal-pace-text.status-green  { color: var(--pace-green-text); }
 .goal-pace-text.status-yellow { color: var(--pace-yellow-text); }
@@ -728,3 +728,15 @@ body.hub-collapsed[data-tab="log"] .profile-row { display: none; }
 .stats-intro { margin: 0 0 12px; font-size: 12px; }
 .stat-count { font-weight: 400; color: var(--muted); font-size: 12px; }
 .stat-line.stat-total-line { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; font-weight: 600; }
+
+/* Settings: account line inside the Profile card */
+.account-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.account-row .muted { margin: 0; }
+
+/* Settings: rarely-edited lists collapse under their heading */
+.collapsible > summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; }
+.collapsible > summary::-webkit-details-marker { display: none; }
+.collapsible > summary h3 { margin: 0; }
+.collapsible > summary::after { content: '\25B8'; color: var(--muted); font-size: 14px; }
+.collapsible[open] > summary::after { content: '\25BE'; }
+.collapsible[open] > summary { margin-bottom: 12px; }

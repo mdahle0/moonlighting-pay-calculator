@@ -62,6 +62,9 @@ function defaultData() {
       // goal (what each period must earn to stay on pace), plus this % buffer.
       autoPayPeriodGoal: false,
       autoGoalBuffer: 0,
+      // Settings > Goals: the hour (local time) from which today counts as a
+      // finished day for pace. 24 = midnight (today never finishes early).
+      dayEndHour: 18,
       // Goals that have already celebrated, keyed type:period (null = not yet seeded).
       celebratedGoals: null,
       displayName: '',

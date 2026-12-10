@@ -84,9 +84,20 @@ const Dashboard = {
   // Year goal is still reached on schedule. It's what's left of the Year goal
   // as of the period's start, spread over the remaining non-vacation days
   // (so a period with time off asks for less), plus the chosen buffer.
+  // The buffer never asks for more than what's left of the Year goal, so in
+  // the year's final pay period (which has to cover all of it) it drops out:
+  // the goal is exactly what finishes the year, and the bar is met the moment
+  // the Year goal is.
   // Returns null if it can't be computed (no Year goal set), 0 if the Year
   // goal is already reached or the whole period is time off.
   autoPayPeriodGoal() {
+    const info = this.autoPayPeriodInfo();
+    return info ? info.amount : null;
+  },
+
+  // { amount, buffer } where buffer is the percentage actually added on top of
+  // the plain share (0 when the cap removed it), or null / amount 0 as above.
+  autoPayPeriodInfo() {
     const settings = Store.getSettings();
     const yearGoal = (settings.goals || []).find(g => g.type === 'year' && g.amount > 0);
     if (!yearGoal) return null;
@@ -104,13 +115,20 @@ const Dashboard = {
     const sinceStart = Store.entriesInRange(from, todayISO())
       .reduce((s, e) => s + e.amount, 0);
     const remaining = yearGoal.amount - (this.computeYTD() - sinceStart);
-    if (remaining <= 0) return 0;
+    if (remaining <= 0) return { amount: 0, buffer: 0 };
 
     const daysLeft = availableDays(from, yb.end, false);
     if (!daysLeft) return null;
     const periodDays = availableDays(from, periodEnd, false);
     const buffer = Number(settings.autoGoalBuffer) || 0;
-    return Math.round(remaining * periodDays / daysLeft * (1 + buffer / 100));
+    const base = remaining * periodDays / daysLeft;
+    if (base * (1 + buffer / 100) >= remaining) {
+      // The buffered share would reach (or pass) everything that's left: ask for
+      // exactly what's left, in whole cents rounded down so earning it always
+      // meets the bar.
+      return { amount: Math.floor(remaining * 100) / 100, buffer: 0 };
+    }
+    return { amount: Math.round(base * (1 + buffer / 100)), buffer };
   },
 
   // Runs on app open. Once a year has ended:
@@ -191,11 +209,11 @@ const Dashboard = {
       .filter(g => g.type)
       .map(g => {
         if (g.type === 'payPeriod' && settings.autoPayPeriodGoal) {
-          const amount = this.autoPayPeriodGoal();
-          if (amount === 0) return null; // Year goal reached (or period off): nothing to track
-          if (amount) {
-            return { ...this.computeGoalResult({ ...g, amount }, goalTotals),
-                     auto: true, buffer: Number(settings.autoGoalBuffer) || 0 };
+          const info = this.autoPayPeriodInfo();
+          if (info && info.amount === 0) return null; // Year goal reached (or period off): nothing to track
+          if (info) {
+            return { ...this.computeGoalResult({ ...g, amount: info.amount }, goalTotals),
+                     auto: true, buffer: info.buffer };
           }
           // No Year goal to derive from: fall back to the typed-in amount.
         }
@@ -224,23 +242,46 @@ const Dashboard = {
     };
   },
 
+  // Today counts as a day still to work until the end-of-day hour in Settings
+  // (default 6 PM, local time); from then on it counts as finished. Midnight
+  // (24) means today only finishes when the date changes.
+  dayEndHour() {
+    const h = Number(Store.getSettings().dayEndHour);
+    return h >= 1 && h <= 24 ? h : 18;
+  },
+
+  // The last day that counts as finished: today once it is past the end-of-day
+  // hour, otherwise yesterday.
+  lastFinishedDay() {
+    return new Date().getHours() >= this.dayEndHour() ? todayISO() : dayBefore(todayISO());
+  },
+
+  // What was logged after the last finished day (today's unfinished earnings,
+  // before 6 PM) and is part of the year-to-date (isYear) or of a goal's own
+  // window (everything else starts at its bounds, which are never later).
+  earnedAfterFinished(isYear) {
+    const todayStr = todayISO();
+    let from = dayAfter(this.lastFinishedDay());
+    if (isYear) { const w = this.ytdWindow().from; if (w > from) from = w; }
+    if (from > todayStr) return 0;
+    return Store.entriesInRange(from, todayStr).reduce((sum, e) => sum + e.amount, 0);
+  },
+
   // How a goal is tracking, as one of four colors (the bar turns solid green
-  // once the goal is reached):
-  //   green  - ahead of pace, and still on pace even if output drops 20% over
-  //            the look-ahead window;
-  //   yellow - ahead of pace now, but a 20% drop over the window would put
-  //            you behind;
-  //   orange - behind pace now, but 20% more output over the window would
-  //            catch you up;
-  //   red    - behind pace, and even +20% over the window wouldn't catch up.
-  // "Output" is your average earnings per counted day so far; "pace" is the
-  // goal spread evenly over the counted days. The year goal counts every
-  // calendar day and looks ahead two pay periods; pay-period and month goals
-  // count weekdays only and look ahead three workdays. Vacation days (Settings
-  // > Vacation) and federal holidays never count, for either the schedule or
-  // the look-ahead. Before enough data exists the bar is blue ('early').
+  // once the goal is reached), judged by one question: what do you need to
+  // earn per remaining day, compared with your usual day?
+  //   green  - up to 90% of your usual day (comfortably ahead);
+  //   yellow - 90% to 100% (on pace, little cushion);
+  //   orange - up to 20% more than your usual day;
+  //   red    - more than 20% above your usual day (or no days left; for the
+  //            weekday-only goals, orange "Weekend only" if just weekend days remain).
+  // "Usual" is your average per counted day over the finished days so far;
+  // remaining days start with today until the end-of-day hour in Settings (you can
+  // still earn today) and with tomorrow after that. The year goal counts every calendar day; pay-
+  // period and month goals count weekdays only. Vacation days (Settings >
+  // Vacation) and federal holidays never count. Before enough data exists the
+  // bar is blue ('early').
   computePace(type, goalAmount, current) {
-    const settings = Store.getSettings();
     const todayStr = todayISO();
     const isYear = type === 'year';
 
@@ -255,51 +296,40 @@ const Dashboard = {
 
     const total = availableDays(bounds.start, bounds.end, weekdaysOnly);
     if (!total) return null;
-    const elapsed = todayStr < bounds.start ? 0
-      : availableDays(bounds.start, todayStr < bounds.end ? todayStr : bounds.end, weekdaysOnly);
 
-    // Look-ahead window, in counted days.
-    let window, lookLabel;
-    if (isYear) {
-      const periodDays = settings.periodType === 'weekly' ? 7 : 14;
-      const lookEnd = isoDate(addCalendarDays(parseISO(todayStr), 2 * periodDays));
-      window = availableDays(dayAfter(todayStr), lookEnd < bounds.end ? lookEnd : bounds.end, false);
-      lookLabel = 'the next 2 pay periods';
-    } else {
-      window = Math.min(3, Math.max(0, total - elapsed));
-      lookLabel = window === 1 ? 'the next workday' : `the next ${window} workdays`;
-    }
+    const done = this.lastFinishedDay();
+    const elapsed = done < bounds.start ? 0
+      : availableDays(bounds.start, done < bounds.end ? done : bounds.end, weekdaysOnly);
+    const remaining = availableDays(done < bounds.start ? bounds.start : dayAfter(done), bounds.end, weekdaysOnly);
 
-    // Typical output per counted day: what you've actually averaged so far, or
-    // (before there's enough history to average) exactly what the goal needs.
     // Too early to judge: not enough days of data yet (the first month of the
-    // year; the first two workdays of a pay period or month). Shown in blue
-    // instead of a pace color.
+    // year; the first two finished workdays of a pay period or month). Shown in
+    // blue instead of a pace color.
     const yearStartPlusMonth = isYear ? (() => {
       const d = parseISO(bounds.start);
       return isoDate(new Date(d.getFullYear(), d.getMonth() + 1, d.getDate()));
     })() : null;
-    const tooEarly = isYear ? todayStr < yearStartPlusMonth : elapsed < 3;
+    const tooEarly = isYear ? todayStr < yearStartPlusMonth : elapsed < 2;
     if (tooEarly) return { status: 'early', text: 'Too early to tell' };
 
-    const required = goalAmount / total;
-    const perDay = elapsed > 0 ? current / elapsed : required;
+    const left = goalAmount - current;
+    if (!remaining) {
+      // Weekday-only goals (pay period, month): when only weekend days are left,
+      // say so instead of calling it a miss, since a weekend might still deliver.
+      const from = done < bounds.start ? bounds.start : dayAfter(done);
+      if (weekdaysOnly && availableDays(from, bounds.end, false) > 0) {
+        return { status: 'orange', text: `Weekend only \u00b7 ${fmtWhole(left)} to go` };
+      }
+      return { status: 'red', text: `Short by ${fmtWhole(left)}` };
+    }
 
-    const expectedNow = goalAmount * elapsed / total;
-    const expectedLater = goalAmount * (elapsed + window) / total;
-    const diff = current - expectedNow;
-    const ahead = diff >= 0;
-    const at = (factor) => current + factor * perDay * window;
+    const perDay = elapsed > 0 ? Math.max(0, current - this.earnedAfterFinished(isYear)) / elapsed : 0;
+    const required = left / remaining;
+    const ratio = perDay > 0 ? required / perDay : Infinity;
 
-    let status;
-    if (ahead) status = at(0.8) >= expectedLater ? 'green' : 'yellow';
-    else status = at(1.2) >= expectedLater ? 'orange' : 'red';
-
-    const pctOff = expectedNow > 0 ? ` (${Math.round(Math.abs(diff) / expectedNow * 100)}%)` : '';
-    return {
-      status,
-      text: `${ahead ? 'Ahead' : 'Behind'} by ${fmtWhole(Math.abs(diff))}${pctOff}`
-    };
+    const status = ratio <= 0.9 ? 'green' : ratio <= 1 ? 'yellow' : ratio <= 1.2 ? 'orange' : 'red';
+    const pct = isFinite(ratio) ? ` \u00b7 ${Math.round(ratio * 100)}% of usual` : '';
+    return { status, text: `Need ${fmtWhole(required)}/day${pct}` };
   },
 
   // Where the year is headed if you keep earning at your average pace so far:
@@ -313,10 +343,13 @@ const Dashboard = {
     const minDate = isoDate(new Date(d.getFullYear(), d.getMonth() + 1, d.getDate()));
     if (today < minDate) return null;
     const total = availableDays(yb.start, yb.end, false);
-    const elapsed = availableDays(yb.start, today < yb.end ? today : yb.end, false);
+    const done = this.lastFinishedDay();
+    const elapsed = availableDays(yb.start, done < yb.end ? done : yb.end, false);
     if (!total || !elapsed) return null;
     const ytd = this.computeYTD();
-    return { projected: ytd / elapsed * total, ytd, perDay: ytd / elapsed, total, elapsed };
+    // Average over finished days only, so a half-logged today doesn't drag it down.
+    const perDay = Math.max(0, ytd - this.earnedAfterFinished(true)) / elapsed;
+    return { projected: perDay * total, ytd, perDay, total, elapsed };
   },
 
   buildHTML(data) {
