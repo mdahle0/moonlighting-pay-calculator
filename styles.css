@@ -767,3 +767,13 @@ body.hub-collapsed[data-tab="log"] .profile-row { display: none; }
 @media (max-width: 380px) { .stepper-btn { width: 40px; } }
 /* Room under the goal bars for the corner button (expanded hub only) */
 .dashboard-card:not(.collapsed) { padding-bottom: 28px; }
+
+/* Final paycheck of the year: full text on wide phones, "Final" on narrower ones so the amount stays on the same line */
+.dash-final .final-short { display: none; }
+@media (max-width: 399px) {
+  .dash-final .final-long { display: none; }
+  .dash-final .final-short { display: inline; }
+}
+
+/* Check after the payday total once the pay period is over */
+.dash-done { color: var(--text); font-weight: 700; margin-left: 4px; }
