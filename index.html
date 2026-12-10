@@ -87,13 +87,13 @@
           <h3>Goal bar colors</h3>
           <ul class="pace-key">
             <li><span class="pace-key-swatch status-met"></span><span>Solid green: goal reached</span></li>
-            <li><span class="pace-key-swatch status-green"></span><span>Green: on pace, even if output dropped 20%</span></li>
-            <li><span class="pace-key-swatch status-yellow"></span><span>Yellow: on pace, but a 20% drop would put you behind</span></li>
-            <li><span class="pace-key-swatch status-orange"></span><span>Orange: behind, but 20% more output would catch you up</span></li>
-            <li><span class="pace-key-swatch status-red"></span><span>Red: behind, and 20% more wouldn't catch up</span></li>
-            <li><span class="pace-key-swatch status-early"></span><span>Blue: too early to tell (first month of the year, first 2 workdays of a pay period)</span></li>
+            <li><span class="pace-key-swatch status-green"></span><span>Green: you need under 90% of your usual day</span></li>
+            <li><span class="pace-key-swatch status-yellow"></span><span>Yellow: about your usual day (90&ndash;100%)</span></li>
+            <li><span class="pace-key-swatch status-orange"></span><span>Orange: up to 20% more than your usual day, or only the weekend is left</span></li>
+            <li><span class="pace-key-swatch status-red"></span><span>Red: more than 20% above your usual day, or no days left</span></li>
+            <li><span class="pace-key-swatch status-early"></span><span>Blue: too early to tell</span></li>
           </ul>
-          <p class="muted">The 20% look-ahead covers the next 2 pay periods for the year goal and the next 3 workdays for pay period and month goals. Vacation days and federal holidays aren't counted.</p>
+          <p class="muted">&ldquo;Usual&rdquo; is your average per finished day so far. Today counts as unfinished until your end-of-day time in Settings. Vacation days and federal holidays aren&rsquo;t counted.</p>
         </div>
       </section>
 
@@ -180,16 +180,14 @@
           <label>Your name
             <input type="text" id="profileNameInput" placeholder="e.g. Alex" />
           </label>
-        </div>
-
-        <div class="card" id="accountCard" style="display: none;">
-          <h3>Account</h3>
-          <p class="muted">Logged in as <strong id="accountEmail"></strong></p>
-          <button id="logoutBtn" class="secondary-btn">Log out</button>
+          <div class="account-row" id="accountCard" style="display: none;">
+            <span class="muted">Logged in as <strong id="accountEmail"></strong></span>
+            <button id="logoutBtn" class="secondary-btn">Log out</button>
+          </div>
         </div>
 
         <div class="card">
-          <h3>Pay period</h3>
+          <h3>Pay</h3>
           <div class="form-row">
             <label>Type
               <select id="periodType">
@@ -197,15 +195,17 @@
                 <option value="biweekly">Every 2 weeks</option>
               </select>
             </label>
-            <label>Period start (any past cycle start date)
+            <label>Period start date
               <input type="date" id="periodAnchor" />
             </label>
           </div>
+          <label class="stacked-label">Take-home % of gross (optional)
+            <input type="number" id="takeHomePercentInput" min="0" max="100" step="0.1" placeholder="e.g. 72" />
+          </label>
         </div>
 
         <div class="card" id="yearCard">
           <h3>Year</h3>
-          <p class="muted">Sets what counts as "this year" for year-to-date, year goals and the Pay history tab.</p>
           <label class="stacked-label">Year type
             <select id="yearMode">
               <option value="custom">Pay-period year (follows your paydays)</option>
@@ -221,41 +221,28 @@
                 <input type="date" id="yearEndInput" />
               </label>
             </div>
-            <p class="muted">Pay counts toward the year it's paid in, and payday is the Friday after a pay period ends &mdash; so a period ending 12/26 (paid 1/1) belongs to the next year. Leave either day blank and it's predicted from your pay periods; leave both blank and the whole year follows your pay schedule. When the last day passes, the next year starts the day after.</p>
           </div>
           <p class="muted" id="yearRangeNote"></p>
         </div>
 
         <div class="card">
-          <h3>Take-home estimate</h3>
-          <label class="stacked-label">Estimated take-home percent of gross pay
-            <input type="number" id="takeHomePercentInput" min="0" max="100" step="0.1" placeholder="e.g. 72" />
-          </label>
-          <p class="muted">Used for the estimated take-home shown under your next paycheck on the dashboard.</p>
-        </div>
-
-        <div class="card">
-          <h3>Yearly totals</h3>
-          <p class="muted">Use these to true up the Calendar page's totals if some weeks or months weren't logged in the app. After a year ends, these reset automatically on the next open and the old year-to-date becomes last year's total.</p>
+          <h3>Year to date</h3>
           <div class="form-row">
-            <label>Year-to-date earnings as of the date below
+            <label>Earned so far
               <input type="number" id="ytdBaselineInput" step="0.01" min="0" />
             </label>
-            <label>As of date (last day included in that total — the pay period's end date, not payday)
+            <label>As of (period end, not payday)
               <input type="date" id="ytdBaselineDateInput" />
             </label>
           </div>
           <p class="muted" id="ytdAsOfNote"></p>
-          <div class="form-row">
-            <label>Last year's total earnings
-              <input type="number" id="previousYearTotalInput" step="0.01" min="0" />
-            </label>
-          </div>
+          <label class="stacked-label">Last year's total (optional)
+            <input type="number" id="previousYearTotalInput" step="0.01" min="0" />
+          </label>
         </div>
 
         <div class="card">
           <h3>Vacation</h3>
-          <p class="muted">Time off is left out of your pace, so a week away doesn't put you behind on a goal. Add each trip's first and last day.</p>
           <div id="vacationList"></div>
           <div class="form-row">
             <label>First day
@@ -274,14 +261,12 @@
               <span class="toggle-slider"></span>
             </label>
           </div>
-          <p class="muted">Holidays are left out of your pace and automatic pay period goal, so a period with a holiday asks for a little less and the others a little more.</p>
         </div>
 
         <div class="card">
           <h3>Goals</h3>
-          <p class="muted">Set up to two earnings goals to track progress on the Dashboard.</p>
           <div class="form-row">
-            <label>Goal 1 timeframe
+            <label>Goal 1
               <select id="goal1Type">
                 <option value="">Not set</option>
                 <option value="payPeriod">Pay period</option>
@@ -289,12 +274,12 @@
                 <option value="year">Year</option>
               </select>
             </label>
-            <label>Goal 1 amount
+            <label>Amount
               <input type="number" id="goal1Amount" step="0.01" min="0" />
             </label>
           </div>
           <div class="form-row">
-            <label>Goal 2 timeframe
+            <label>Goal 2
               <select id="goal2Type">
                 <option value="">Not set</option>
                 <option value="payPeriod">Pay period</option>
@@ -302,20 +287,19 @@
                 <option value="year">Year</option>
               </select>
             </label>
-            <label>Goal 2 amount
+            <label>Amount
               <input type="number" id="goal2Amount" step="0.01" min="0" />
             </label>
           </div>
           <div class="settings-row auto-goal-row">
             <span>Set pay period goal automatically</span>
-            <label class="toggle-switch" title="Keep the pay period goal at what you need each period to stay on pace for your Year goal">
+            <label class="toggle-switch" title="Each pay period's goal becomes what you need to stay on pace for your Year goal, spread over the days you're not on vacation">
               <input type="checkbox" id="autoGoalToggle" />
               <span class="toggle-slider"></span>
             </label>
           </div>
-          <p class="muted">Each pay period's goal becomes what you need to earn to stay on pace for your Year goal, spread over the days you're not on vacation.</p>
           <div id="autoGoalOptions" style="display: none;">
-            <label class="stacked-label">Buffer on top of the required pace
+            <label class="stacked-label">Buffer on top (not used in the final pay period)
               <select id="autoGoalBuffer">
                 <option value="0">None</option>
                 <option value="5">+5%</option>
@@ -327,10 +311,15 @@
             </label>
           </div>
           <p class="muted" id="autoGoalNote"></p>
-          <div class="form-row">
-            <button type="button" class="secondary-btn" id="previewConfettiBtn">Preview confetti</button>
-            <button type="button" class="secondary-btn" id="previewFireworksBtn">Preview fireworks</button>
-          </div>
+          <label class="stacked-label">Today counts as finished at
+            <select id="dayEndHour">
+              <option value="12">Noon</option>
+              <option value="15">3 PM</option>
+              <option value="18">6 PM</option>
+              <option value="21">9 PM</option>
+              <option value="24">Midnight</option>
+            </select>
+          </label>
         </div>
 
         <div class="card">
@@ -342,26 +331,29 @@
               <span class="toggle-slider"></span>
             </label>
           </div>
+          <div class="form-row">
+            <button type="button" class="secondary-btn" id="previewConfettiBtn">Preview confetti</button>
+            <button type="button" class="secondary-btn" id="previewFireworksBtn">Preview fireworks</button>
+          </div>
         </div>
 
-        <div class="card">
-          <h3>Sites &amp; rates</h3>
-          <p class="muted">Sites in the same rate group always pay the same per exam type.</p>
+        <details class="card collapsible">
+          <summary><h3>Sites &amp; rates</h3></summary>
           <div id="sitesList"></div>
           <button id="addSiteBtn" class="secondary-btn">+ Add site</button>
-        </div>
+        </details>
 
-        <div class="card">
-          <h3>Rate groups</h3>
+        <details class="card collapsible">
+          <summary><h3>Rate groups</h3></summary>
           <div id="rateGroupsList"></div>
           <button id="addRateGroupBtn" class="secondary-btn">+ Add rate group</button>
-        </div>
+        </details>
 
-        <div class="card">
-          <h3>Exam type meanings</h3>
-          <p class="muted">Full names help the chatbot understand what you mean when you say things like "low dose CT" or "MRI" instead of the abbreviation.</p>
+        <details class="card collapsible">
+          <summary><h3>Exam type meanings</h3></summary>
+          <p class="muted">Full names help the chatbot understand abbreviations.</p>
           <div id="examLabelsList"></div>
-        </div>
+        </details>
       </section>
     </main>
   </div>

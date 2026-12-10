@@ -65,7 +65,7 @@ const Stats = {
         'Days ahead counts the working days between the day you hit the goal and the end of the year (vacation and federal holidays left out).' +
         (hit.approx ? ' Your Settings year-to-date figure already covered the goal, so the exact day is on or before that date.' : ''));
     }
-    const left = availableDays(dayAfter(todayStr), yb.end, false);
+    const left = availableDays(dayAfter(Dashboard.lastFinishedDay()), yb.end, false);
     const periodsLeft = (() => {
       let n = 0;
       for (let p = currentPeriodBounds(todayStr); p.start <= yb.end; p = currentPeriodBounds(dayAfter(p.end))) n++;
@@ -85,7 +85,7 @@ const Stats = {
     const proj = Dashboard.projectYear();
     if (proj) body += this.row('Projected year-end total', fmtWhole(proj.projected));
     const per = periodsLeft ? ` ${periodsLeft} pay ${periodsLeft === 1 ? 'period remains' : 'periods remain'}, counting the current one.` : '';
-    return this.card(CARD, body, 'Working days leave out vacation and federal holidays. The projection keeps your average per working day so far.' + per);
+    return this.card(CARD, body, 'Working days leave out vacation and federal holidays, and count today until your end-of-day time (Settings). The projection keeps your average per finished working day.' + per);
   },
 
   // Gross pay for each month of the year, grouped by the month each paycheck is

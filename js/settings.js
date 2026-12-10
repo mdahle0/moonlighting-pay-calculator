@@ -95,8 +95,7 @@ const Settings = {
         ytdBaselineDate: paid.end
       });
       ytdBaselineDateInput.value = paid.end;
-      ytdAsOfNote.textContent =
-        `As-of date set to ${fmtDateHuman(paid.end, true)} — the end of the pay period paid ${fmtDateHuman(paid.payday, true)}. Change it if your paystub says otherwise.`;
+      ytdAsOfNote.textContent = `As-of date set to ${fmtDateHuman(paid.end, true)}.`;
       Calendar.render();
     });
     ytdBaselineDateInput.addEventListener('change', () => {
@@ -125,6 +124,13 @@ const Settings = {
     this.wireGoalInput(1, settings);
     this.wireGoalInput(2, settings);
     this.wireAutoGoal();
+    const dayEndHour = document.getElementById('dayEndHour');
+    dayEndHour.value = String(Dashboard.dayEndHour());
+    dayEndHour.addEventListener('change', () => {
+      Store.updateSettings({ dayEndHour: Number(dayEndHour.value) || 18 });
+      Calendar.render();
+      if (typeof Stats !== 'undefined') Stats.render();
+    });
     document.getElementById('previewConfettiBtn').addEventListener('click', () => Celebrate.play('payPeriod'));
     document.getElementById('previewFireworksBtn').addEventListener('click', () => Celebrate.play('year'));
 
@@ -264,10 +270,13 @@ const Settings = {
     } else if (!hasPeriodSlot) {
       note.textContent = 'Both goal slots are in use. Change one of them to Pay period to show this goal.';
     } else {
-      const amount = Dashboard.autoPayPeriodGoal();
+      const info = Dashboard.autoPayPeriodInfo();
+      const amount = info ? info.amount : null;
+      const capped = info && amount > 0 && info.buffer === 0 && (Number(settings.autoGoalBuffer) || 0) > 0;
       note.textContent = amount === 0
         ? 'Nothing needed this pay period — your Year goal is already covered.'
-        : `This pay period's goal: ${fmtMoney(amount)}.`;
+        : `This pay period's goal: ${fmtMoney(amount)}.` +
+          (capped ? ' (No buffer: this is exactly what finishes your Year goal.)' : '');
     }
   },
 

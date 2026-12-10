@@ -8,6 +8,16 @@
 // opens the latest release any time.
 const RELEASES = [
   {
+    id: '2026-12-pace-by-day',
+    title: "What's new",
+    items: [
+      '<b>Goal bars now say what you need per day</b>, like "Need $805/day \u00b7 73% of usual," instead of "Behind by $X." Green is up to 90% of your usual day, yellow is about your usual day, orange is up to 20% more, and red is more than that. When only the weekend is left on a pay period or month goal, it says "Weekend only" instead of "Short by."',
+      '<b>Today counts as a day you can still work until 6 PM</b>, so a half-logged day no longer makes you look behind. Pick a different time under Settings \u2192 Goals.',
+      '<b>Settings is shorter</b>, with most of the explanations removed.'
+    ],
+    action: { label: 'Open the Calendar', tab: 'calendar' }
+  },
+  {
     id: '2026-12-day-editor',
     title: "What's new",
     items: [
