@@ -270,6 +270,39 @@ function isHoliday(iso) {
   return !!federalHolidaysForYear(y)[iso] || !!federalHolidaysForYear(y + 1)[iso];
 }
 
+function isVacationDay(iso) {
+  return (Store.getSettings().vacations || []).some(v => iso >= v.start && iso <= v.end);
+}
+
+// Marks or unmarks one day as vacation (the Vacation list in Settings). Adding
+// joins any ranges the day touches, so Dec 22 + Dec 23 + Dec 24 become a single
+// Dec 22 – Dec 24 entry; unmarking a day in the middle of a range splits it.
+function setVacationDay(iso, on) {
+  const prev = isoDate(addCalendarDays(parseISO(iso), -1));
+  const next = isoDate(addCalendarDays(parseISO(iso), 1));
+  let vacations = (Store.getSettings().vacations || []).map(v => ({ start: v.start, end: v.end }));
+  if (on) {
+    if (isVacationDay(iso)) return;
+    let start = iso, end = iso;
+    vacations = vacations.filter(v => {
+      if (v.end === prev) { start = v.start; return false; }
+      if (v.start === next) { end = v.end; return false; }
+      return true;
+    });
+    vacations.push({ start, end });
+  } else {
+    const out = [];
+    for (const v of vacations) {
+      if (iso < v.start || iso > v.end) { out.push(v); continue; }
+      if (v.start < iso) out.push({ start: v.start, end: prev });
+      if (v.end > iso) out.push({ start: next, end: v.end });
+    }
+    vacations = out;
+  }
+  vacations.sort((a, b) => a.start.localeCompare(b.start));
+  Store.updateSettings({ vacations });
+}
+
 // Days in [startISO, endISO] that count toward pace: vacation days (Settings >
 // Vacation) and federal holidays are always left out, and weekends too when
 // weekdaysOnly is set.
@@ -423,12 +456,14 @@ function dayMarkerClass(dateISO, paydays, holidays) {
 function dayBadgesHtml(dateISO, paydays, holidays, isFinalPayday) {
   const holidayName = holidays[dateISO];
   const isPayday = paydays.has(dateISO);
-  if (!isPayday && !holidayName) return '';
+  const onVacation = isVacationDay(dateISO);
+  if (!isPayday && !holidayName && !onVacation) return '';
   const holidayEmoji = holidayName ? (HOLIDAY_EMOJI[holidayName] || '🎉') : '';
   return `
     <div class="day-badges">
       ${isPayday ? `<span class="day-badge" title="${isFinalPayday ? 'Last paycheck of the year' : 'Payday'}">${isFinalPayday ? '🏁' : '💵'}</span>` : ''}
       ${holidayName ? `<span class="day-badge" title="${escapeHtml(holidayName)}">${holidayEmoji}</span>` : ''}
+      ${onVacation ? `<span class="day-badge" title="Vacation">🧳</span>` : ''}
     </div>
   `;
 }
