@@ -439,9 +439,12 @@ const Dashboard = {
   },
 
   buildHTML(data) {
+    // Short enough to share a line with "Payday · Dec 18 · Last of 2026" on a
+    // phone: "…" means the period is still adding up, a white check that it's
+    // over and the total is final (just waiting for payday).
     const paydayAmt = data.isPeriodOver
-      ? `${fmtMoney(data.paydayPeriodTotal)} estimated`
-      : `${fmtMoney(data.paydayPeriodTotal)} and counting`;
+      ? `${fmtMoney(data.paydayPeriodTotal)}<span class="dash-done" title="Pay period over: this total is final">\u2713</span>`
+      : `${fmtMoney(data.paydayPeriodTotal)}\u2026`;
 
     const goalRows = data.goalResults.map(g => `
       <div class="goal-bar-row">
@@ -473,7 +476,7 @@ const Dashboard = {
     return `
       <div class="dashboard-card${this.collapsed ? ' collapsed' : ''}">
         <div class="dash-payday-row" role="button" tabindex="0" aria-expanded="${!this.collapsed}" title="${this.collapsed ? 'Show details' : 'Hide details'}">
-          <div class="period-label">Payday · ${fmtDateHuman(data.payday)}${data.finalPaycheckYear ? ` <span class="dash-final">· Last of ${data.finalPaycheckYear}</span>` : ''}</div>
+          <div class="period-label">Payday · ${fmtDateHuman(data.payday)}${data.finalPaycheckYear ? ` <span class="dash-final" title="Last paycheck of ${data.finalPaycheckYear}"><span class="final-long">· Last of ${data.finalPaycheckYear}</span><span class="final-short">· Final</span></span>` : ''}</div>
           <div class="dash-payday-amt money">${paydayAmt}</div>
           <span class="dash-chevron"></span>
         </div>
