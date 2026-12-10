@@ -16,7 +16,8 @@ const Dashboard = {
       const header = el.querySelector('.dash-payday-row');
       const toggle = () => { this.collapsed = !this.collapsed; this.render(); };
       header.addEventListener('click', toggle);
-      el.querySelector('.dash-goals-btn').addEventListener('click', () => this.openGoalSettings());
+      const goalsBtn = el.querySelector('.dash-goals-btn');
+      if (goalsBtn) goalsBtn.addEventListener('click', () => this.openGoalSettings());
       header.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
       });
@@ -270,6 +271,24 @@ const Dashboard = {
     return { mode: 'next', target: left / days, status: base };
   },
 
+  // The daily target bar's fill color: shades from red (nothing earned yet)
+  // through orange and yellow to a pale green as today's target gets close,
+  // then the solid success green once it's hit. Blended smoothly between the
+  // stops, so there are no hard jumps. pct is 0-100.
+  progressColor(pct, hit) {
+    if (hit || pct >= 100) return 'var(--success)';
+    // [percent, hue, saturation %, lightness %]
+    const stops = [[0, 3, 85, 58], [25, 27, 92, 56], [50, 48, 92, 55], [75, 88, 55, 62], [99, 112, 50, 58]];
+    const p = Math.max(0, Math.min(99, pct));
+    let i = 0;
+    while (i < stops.length - 2 && p > stops[i + 1][0]) i++;
+    const [p0, ...a] = stops[i];
+    const [p1, ...b] = stops[i + 1];
+    const t = (p - p0) / (p1 - p0);
+    const [h, s, l] = a.map((v, k) => v + (b[k] - v) * t);
+    return `hsl(${Math.round(h)} ${Math.round(s)}% ${Math.round(l)}% / 0.9)`;
+  },
+
   // What the Log a day line under the date strip shows: the pay period goal's
   // color (null if there's no pay period goal) and the daily target.
   periodLineState() {
@@ -318,20 +337,19 @@ const Dashboard = {
     return Store.entriesInRange(from, todayStr).reduce((sum, e) => sum + e.amount, 0);
   },
 
-  // How a goal is tracking, as one of four colors (the bar turns solid green
-  // once the goal is reached), judged by one question: what do you need to
-  // earn per remaining day, compared with your usual day?
-  //   green  - up to 90% of your usual day (comfortably ahead);
-  //   yellow - 90% to 100% (on pace, little cushion);
-  //   orange - up to 20% more than your usual day;
-  //   red    - more than 20% above your usual day (or no days left; for the
-  //            weekday-only goals, orange "Weekend only" if just weekend days remain).
-  // "Usual" is your average per counted day over the finished days so far;
-  // remaining days start with today until the end-of-day hour in Settings (you can
-  // still earn today) and with tomorrow after that. The year goal counts every calendar day; pay-
-  // period and month goals count weekdays only. Vacation days (Settings >
-  // Vacation) and federal holidays never count. Before enough data exists the
-  // bar is blue ('early').
+  // How a goal is tracking: "Ahead of pace by $X (x%)" or "Behind pace by $X
+  // (x%)", measured against an even share of the goal for the days finished so
+  // far, in one of four colors (the bar turns solid green once the goal is reached):
+  //   green  - you need under 90% of the daily pace the goal calls for (well ahead);
+  //   yellow - 90% to 100% (a little ahead);
+  //   orange - up to 20% above that pace (behind);
+  //   red    - more than 20% above (or no days left; for the weekday-only goals,
+  //            orange "Weekend only" if just weekend days remain).
+  // Remaining days start with today until the end-of-day hour in Settings (you can
+  // still earn today) and with tomorrow after that. The year goal counts every
+  // calendar day; pay-period and month goals count weekdays only. Vacation days
+  // (Settings > Vacation) and federal holidays never count. Before enough data
+  // exists the bar is blue ('early').
   computePace(type, goalAmount, current) {
     const todayStr = todayISO();
     const isYear = type === 'year';
@@ -363,12 +381,7 @@ const Dashboard = {
     const tooEarly = isYear ? todayStr < yearStartPlusMonth : elapsed < 2;
 
     const left = goalAmount - current;
-    // What the bar says: dollars left and how many days are still to work
-    // (today counts until the end-of-day hour). The per-day need lives on the
-    // daily target bar, which doesn't shift as today's earnings come in.
-    const unit = isYear ? 'day' : 'workday';
-    const leftText = `${fmtWhole(left)} left \u00b7 ${remaining} ${unit}${remaining === 1 ? '' : 's'} to go`;
-    if (tooEarly) return { status: 'early', text: remaining ? leftText : `${fmtWhole(left)} left` };
+    if (tooEarly) return { status: 'early', text: 'Too early to tell' };
 
     if (!remaining) {
       // Weekday-only goals (pay period, month): when only weekend days are left,
@@ -380,12 +393,23 @@ const Dashboard = {
       return { status: 'red', text: `Short by ${fmtWhole(left)}` };
     }
 
-    const perDay = elapsed > 0 ? Math.max(0, current - this.earnedAfterFinished(isYear)) / elapsed : 0;
-    const required = left / remaining;
-    const ratio = perDay > 0 ? required / perDay : Infinity;
-
+    // Ahead / behind: what you've earned against an even share of the goal for
+    // the days finished so far (today isn't charged until the end-of-day hour).
+    // The color asks the matching question: what you need per remaining day
+    // compared with the daily pace the goal calls for. Ahead is always green or
+    // yellow, behind always orange or red, so the text and color agree.
+    const planned = goalAmount / total;
+    const expected = planned * elapsed;
+    const delta = current - expected;
+    const ratio = (left / remaining) / planned;
     const status = ratio <= 0.9 ? 'green' : ratio <= 1 ? 'yellow' : ratio <= 1.2 ? 'orange' : 'red';
-    return { status, text: leftText };
+
+    const share = Math.abs(delta) / expected * 100;
+    const pct = share < 1 ? share.toFixed(1) : Math.round(share);
+    const text = Math.abs(delta) < 0.5 ? 'On pace'
+      : delta > 0 ? `Ahead of pace by ${fmtWhole(delta)} (${pct}%)`
+      : `Behind pace by ${fmtWhole(-delta)} (${pct}%)`;
+    return { status, text };
   },
 
   // Where the year is headed if you keep earning at your average pace so far:
@@ -443,7 +467,8 @@ const Dashboard = {
             <div class="stat-total money">${fmtMoney(data.ytdTotal)}</div>
           </div>
         </div>
-        ${goalsHtml}`;
+        ${goalsHtml}
+        <button type="button" class="dash-goals-btn" aria-label="Edit goals in Settings" title="Edit goals in Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>`;
 
     return `
       <div class="dashboard-card${this.collapsed ? ' collapsed' : ''}">
@@ -452,7 +477,6 @@ const Dashboard = {
           <div class="dash-payday-amt money">${paydayAmt}</div>
           <span class="dash-chevron"></span>
         </div>
-        <button type="button" class="dash-goals-btn" aria-label="Edit goals in Settings" title="Edit goals in Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
         ${this.collapsed ? '' : details}
       </div>
     `;

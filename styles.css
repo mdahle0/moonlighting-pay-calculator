@@ -330,7 +330,7 @@ body.hide-amounts .money { filter: blur(6px); user-select: none; }
 .exam-grid-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   padding: 6px 0;
   border-bottom: 1px solid var(--border);
 }
@@ -341,14 +341,14 @@ body.hide-amounts .money { filter: blur(6px); user-select: none; }
 .exam-grid-name { flex: 1 1 auto; min-width: 0; font-size: 12px; font-weight: 500; display: flex; flex-direction: column; }
 .exam-grid-name-text, .exam-grid-aka { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .exam-grid-aka { font-size: 10px; font-weight: 400; color: var(--muted); }
-.exam-grid-rate { font-size: 11px; color: var(--muted); flex-shrink: 0; width: 38px; text-align: right; white-space: nowrap; }
+.exam-grid-rate { font-size: 11px; color: var(--muted); flex-shrink: 0; width: 32px; text-align: right; white-space: nowrap; }
 .exam-grid-amount { font-size: 12px; font-weight: 600; flex-shrink: 0; width: 42px; text-align: right; white-space: nowrap; }
 
 /* Stepper: bigger tap targets than a bare number input's native spinner,
    sized to still fit on the same line as the exam name/rate/amount. */
 .stepper { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
 .stepper-btn {
-  width: 52px;
+  width: 47px;
   height: 30px;
   flex-shrink: 0;
   border-radius: 8px;
@@ -695,7 +695,7 @@ input:disabled::placeholder { color: var(--muted); }
 .day-editor-done { width: 100%; margin-top: 4px; }
 
 /* Collapsible hub: tap the payday line */
-.dash-payday-row { position: relative; cursor: pointer; -webkit-tap-highlight-color: transparent; padding: 6px 52px 6px 0; margin-top: -6px; }
+.dash-payday-row { position: relative; cursor: pointer; -webkit-tap-highlight-color: transparent; padding: 6px 22px 6px 0; margin-top: -6px; }
 .dash-chevron { position: absolute; right: 2px; top: 50%; margin-top: -3px; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid var(--accent); transition: transform 0.15s; }
 .dashboard-card.collapsed .dash-chevron { transform: rotate(-90deg); }
 .dashboard-card.collapsed .dash-payday-row { margin-bottom: -6px; }
@@ -759,9 +759,11 @@ body.hub-collapsed[data-tab="log"] .profile-row { display: none; }
 .period-total-right:not([class*="status-"]) strong { color: var(--text); }
 
 /* Hub corner button: jumps to Settings > Goals */
-.dash-goals-btn { position: absolute; top: 11px; right: 22px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; padding: 0; border: none; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.dash-goals-btn { position: absolute; bottom: 3px; right: 6px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; padding: 0; border: none; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .dash-goals-btn:active { background: var(--accent-soft); color: var(--accent); }
 #goalsCard { scroll-margin-top: 80px; }
 
-/* Very narrow phones: keep room for the exam names */
-@media (max-width: 340px) { .stepper-btn { width: 44px; } }
+/* Smaller phones (iPhone mini / SE): slightly narrower buttons keep room for the exam names */
+@media (max-width: 380px) { .stepper-btn { width: 40px; } }
+/* Room under the goal bars for the corner button (expanded hub only) */
+.dashboard-card:not(.collapsed) { padding-bottom: 28px; }
