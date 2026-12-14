@@ -100,6 +100,10 @@ const Dashboard = {
 
   // { amount, buffer } where buffer is the percentage actually added on top of
   // the plain share (0 when the cap removed it), or null / amount 0 as above.
+  // Every working day (Mon-Fri, not on vacation or a federal holiday) carries
+  // the same share of what's left, so a period's goal is that daily rate times
+  // the working days in the period: steady from period to period, and lighter
+  // only when the period has working days off.
   autoPayPeriodInfo() {
     const settings = Store.getSettings();
     const yearGoal = (settings.goals || []).find(g => g.type === 'year' && g.amount > 0);
@@ -120,9 +124,9 @@ const Dashboard = {
     const remaining = yearGoal.amount - (this.computeYTD() - sinceStart);
     if (remaining <= 0) return { amount: 0, buffer: 0 };
 
-    const daysLeft = availableDays(from, yb.end, false);
+    const daysLeft = availableDays(from, yb.end, true);
     if (!daysLeft) return null;
-    const periodDays = availableDays(from, periodEnd, false);
+    const periodDays = availableDays(from, periodEnd, true);
     const buffer = Number(settings.autoGoalBuffer) || 0;
     // Expected time off that isn't logged as vacation is assumed to come after
     // this pay period, so it shrinks the days the rest of the goal is spread
@@ -139,15 +143,15 @@ const Dashboard = {
     return { amount: Math.round(base * (1 + buffer / 100)), buffer, offDays };
   },
 
-  // Days of expected time off (Settings > Goals) that aren't logged as vacation:
-  // the days you entered, never more than the days that exist after the current
+  // Working days of expected time off (Settings > Goals) that aren't logged as
+  // vacation: the days you entered, never more than the days that exist after the current
   // pay period. Logged vacation is separate (availableDays already leaves it
   // out), so the two never overlap unless the same days are in both. 0 when none
   // is set for this year.
   plannedOffDays(from, periodEnd, yb) {
     const po = Store.getSettings().plannedOff;
     if (!po || po.year !== yb.start || !(Number(po.days) > 0)) return 0;
-    return Math.min(Math.round(Number(po.days)), availableDays(dayAfter(periodEnd), yb.end, false));
+    return Math.min(Math.round(Number(po.days)), availableDays(dayAfter(periodEnd), yb.end, true));
   },
 
   // Runs on app open. Once a year has ended:
@@ -266,9 +270,15 @@ const Dashboard = {
     const todayCounts = availableDays(todayStr, todayStr, true) > 0;
     const finished = this.lastFinishedDay() === todayStr;
 
+    // With the automatic goal on, the target is one steady daily rate (see
+    // steadyDailyRate) rather than what's left of this period's goal.
+    const auto = !manual && !!pp && !!pp.auto;
     if (todayCounts && !finished) {
       let target = manual;
-      if (!manual) {
+      if (!manual && auto) {
+        target = this.steadyDailyRate(pp, earned, true);
+        if (target == null) return null;
+      } else if (!manual) {
         const startLeft = pp.amount - (pp.current - earned);
         if (startLeft <= 0) return null; // the goal was already met before today
         target = startLeft / availableDays(todayStr, bounds.end, true);
@@ -281,11 +291,36 @@ const Dashboard = {
       };
     }
     if (manual) return { mode: 'next', target: manual, status: base };
+    if (auto) {
+      const rate = this.steadyDailyRate(pp, 0, false);
+      return rate == null ? null : { mode: 'next', target: rate, status: base };
+    }
     const left = pp.amount - pp.current;
     if (left <= 0) return null;
     const days = availableDays(dayAfter(todayStr), bounds.end, true);
     if (!days) return null;
     return { mode: 'next', target: left / days, status: base };
+  },
+
+  // The steady daily target behind the automatic pay period goal: what was left
+  // of the Year goal at the start of today (or tomorrow, once today is done),
+  // spread evenly over the working days still to come, plus the buffer. Every
+  // working day gets the same figure; it only moves as you get ahead or behind,
+  // a little at a time, because a gap is spread over all the days that remain.
+  // null when there is no Year goal, it's already reached, or no day is left.
+  steadyDailyRate(pp, earnedToday, includeToday) {
+    const yearGoal = (Store.getSettings().goals || []).find(g => g.type === 'year' && g.amount > 0);
+    if (!yearGoal) return null;
+    const yb = yearBounds();
+    const todayStr = todayISO();
+    const period = currentPeriodBounds();
+    const left = yearGoal.amount - (this.computeYTD() - (includeToday ? earnedToday : 0));
+    if (left <= 0) return null;
+    const off = this.plannedOffDays(period.start > yb.start ? period.start : yb.start,
+                                    period.end < yb.end ? period.end : yb.end, yb);
+    const days = availableDays(includeToday ? todayStr : dayAfter(todayStr), yb.end, true) - off;
+    if (days <= 0) return null;
+    return left / days * (1 + (Number(pp.buffer) || 0) / 100);
   },
 
   // The daily target bar's fill color: shades from red (nothing earned yet)

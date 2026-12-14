@@ -46,7 +46,7 @@ const Stats = {
 
   // Yearly goal tracker card: what's left of the Year goal, spread over the working days and
   // the pay periods that remain. "Working days" are every day not on vacation
-  // or a federal holiday (weekends count: you can read whenever you like).
+  // or a federal holiday (weekdays only, the same days the daily target counts).
   // Pay periods remaining include the current one; its share is measured from
   // where year-to-date stood when it began, so the figure is the average gross
   // each remaining paycheck needs to be.
@@ -63,14 +63,14 @@ const Stats = {
       const projRow = proj ? this.row('Projected year-end total', fmtWhole(proj.projected)) : '';
       if (!hit) return this.card(CARD, body + this.row('Goal reached', fmtWhole(ytd - goal) + ' over', 'ahead') + projRow);
       const date = parseISO(hit.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-      const ahead = availableDays(dayAfter(hit.date), yb.end, false);
+      const ahead = availableDays(dayAfter(hit.date), yb.end, true);
       return this.card(CARD,
         body + this.row('Date hit', hit.approx ? `By ${date}` : date, 'ahead') +
         this.row('Days ahead of pace', String(ahead), 'ahead') + projRow,
-        'Days ahead counts the working days between the day you hit the goal and the end of the year (vacation and federal holidays left out).' +
+        'Days ahead counts the working days (weekdays) between the day you hit the goal and the end of the year, leaving out vacation and federal holidays.' +
         (hit.approx ? ' Your Settings year-to-date figure already covered the goal, so the exact day is on or before that date.' : ''));
     }
-    const left = availableDays(dayAfter(Dashboard.lastFinishedDay()), yb.end, false);
+    const left = availableDays(dayAfter(Dashboard.lastFinishedDay()), yb.end, true);
     const periodsLeft = (() => {
       let n = 0;
       for (let p = currentPeriodBounds(todayStr); p.start <= yb.end; p = currentPeriodBounds(dayAfter(p.end))) n++;
@@ -90,7 +90,7 @@ const Stats = {
     const proj = Dashboard.projectYear();
     if (proj) body += this.row('Projected year-end total', fmtWhole(proj.projected));
     const per = periodsLeft ? ` ${periodsLeft} pay ${periodsLeft === 1 ? 'period remains' : 'periods remain'}, counting the current one.` : '';
-    return this.card(CARD, body, 'Working days leave out vacation and federal holidays, and count today until your end-of-day time (Settings). The projection keeps your average per finished working day.' + per);
+    return this.card(CARD, body, 'Working days are weekdays that are not vacation or federal holidays, and count today until your end-of-day time (Settings). The projection keeps your average so far.' + per);
   },
 
   // That year's paychecks, oldest first, skipping the empty stretch before the
