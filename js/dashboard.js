@@ -4,6 +4,8 @@ const Dashboard = {
   // The hub can be collapsed down to its payday line (tap the payday line).
   // Deliberately not saved: it is always open when the app starts.
   collapsed: false,
+  // The quick goal settings panel under the goal bars (corner button). Also not saved.
+  quickOpen: false,
 
   render() {
     const data = this.computeData();
@@ -14,10 +16,9 @@ const Dashboard = {
     document.querySelectorAll('.dashboard-mount').forEach(el => {
       el.innerHTML = html;
       const header = el.querySelector('.dash-payday-row');
-      const toggle = () => { this.collapsed = !this.collapsed; this.render(); };
+      const toggle = () => { this.collapsed = !this.collapsed; this.quickOpen = false; this.render(); };
       header.addEventListener('click', toggle);
-      const goalsBtn = el.querySelector('.dash-goals-btn');
-      if (goalsBtn) goalsBtn.addEventListener('click', () => this.openGoalSettings());
+      this.wireQuickSettings(el);
       header.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
       });
@@ -123,14 +124,30 @@ const Dashboard = {
     if (!daysLeft) return null;
     const periodDays = availableDays(from, periodEnd, false);
     const buffer = Number(settings.autoGoalBuffer) || 0;
-    const base = remaining * periodDays / daysLeft;
+    // Expected time off that isn't logged as vacation is assumed to come after
+    // this pay period, so it shrinks the days the rest of the goal is spread
+    // over (which raises this period's share). Logged vacation is already out of
+    // daysLeft.
+    const offDays = this.plannedOffDays(from, periodEnd, yb);
+    const base = remaining * periodDays / (daysLeft - offDays);
     if (base * (1 + buffer / 100) >= remaining) {
       // The buffered share would reach (or pass) everything that's left: ask for
       // exactly what's left, in whole cents rounded down so earning it always
       // meets the bar.
-      return { amount: Math.floor(remaining * 100) / 100, buffer: 0 };
+      return { amount: Math.floor(remaining * 100) / 100, buffer: 0, offDays };
     }
-    return { amount: Math.round(base * (1 + buffer / 100)), buffer };
+    return { amount: Math.round(base * (1 + buffer / 100)), buffer, offDays };
+  },
+
+  // Days of expected time off (Settings > Goals) that aren't logged as vacation:
+  // the days you entered, never more than the days that exist after the current
+  // pay period. Logged vacation is separate (availableDays already leaves it
+  // out), so the two never overlap unless the same days are in both. 0 when none
+  // is set for this year.
+  plannedOffDays(from, periodEnd, yb) {
+    const po = Store.getSettings().plannedOff;
+    if (!po || po.year !== yb.start || !(Number(po.days) > 0)) return 0;
+    return Math.min(Math.round(Number(po.days)), availableDays(dayAfter(periodEnd), yb.end, false));
   },
 
   // Runs on app open. Once a year has ended:
@@ -432,7 +449,42 @@ const Dashboard = {
     return { projected: perDay * total, ytd, perDay, total, elapsed };
   },
 
-  // The corner button: jump to the Goals card in Settings.
+  // Quick goal settings: the corner button opens a small panel under the goal
+  // bars with the settings you tweak most. They go through the same setters as
+  // Settings > Goals (Settings.setAutoGoal etc.), so the two always agree.
+  wireQuickSettings(el) {
+    const on = (sel, evt, fn) => { const n = el.querySelector(sel); if (n) n.addEventListener(evt, fn); };
+    on('.dash-goals-btn', 'click', () => { this.quickOpen = !this.quickOpen; this.render(); });
+    on('.dash-quick-all', 'click', () => { this.quickOpen = false; this.render(); this.openGoalSettings(); });
+    on('.dq-auto', 'change', e => Settings.setAutoGoal(e.target.checked));
+    on('.dq-buffer', 'change', e => Settings.setAutoBuffer(e.target.value));
+    on('.dq-off', 'change', e => Settings.setPlannedOffDays(e.target.value));
+    on('.dq-daily', 'change', e => Settings.setDailyGoal(e.target.value));
+  },
+
+  quickSettingsHtml() {
+    const s = Store.getSettings();
+    const auto = !!s.autoPayPeriodGoal;
+    const daily = Number(s.dailyGoal) || 0;
+    const note = Settings.autoGoalNoteText();
+    const buffers = [0, 5, 10, 15, 20, 25].map(b =>
+      `<option value="${b}"${(Number(s.autoGoalBuffer) || 0) === b ? ' selected' : ''}>${b ? '+' + b + '%' : 'None'}</option>`).join('');
+    return `
+      <div class="dash-quick">
+        <div class="dash-quick-head"><span>Goal settings</span><button type="button" class="link-btn dash-quick-all">All settings \u203A</button></div>
+        <label class="dash-quick-row"><span>Automatic pay period goal</span>
+          <span class="toggle-switch"><input type="checkbox" class="dq-auto"${auto ? ' checked' : ''} /><span class="toggle-slider"></span></span></label>
+        ${auto ? `
+        <label class="dash-quick-row"><span>Buffer on top</span><select class="dq-buffer">${buffers}</select></label>
+        <label class="dash-quick-row" title="Days off you expect to take this year that are not logged as vacation yet"><span>Days off not logged</span>
+          <input type="number" class="dq-off" step="1" min="0" max="366" inputmode="numeric" placeholder="0" value="${Settings.plannedOffDays() || ''}" /></label>` : ''}
+        <label class="dash-quick-row"><span>Daily goal ($)</span>
+          <input type="number" class="dq-daily" step="1" min="0" inputmode="decimal" placeholder="Auto" value="${daily > 0 ? daily : ''}" /></label>
+        ${note ? `<p class="muted dash-quick-note">${note}</p>` : ''}
+      </div>`;
+  },
+
+  // The corner button without the panel: jump to the Goals card in Settings.
   openGoalSettings() {
     document.querySelector('.tab-btn[data-tab="settings"]').click();
     document.getElementById('goalsCard').scrollIntoView({ block: 'start' });
@@ -471,7 +523,8 @@ const Dashboard = {
           </div>
         </div>
         ${goalsHtml}
-        <button type="button" class="dash-goals-btn" aria-label="Edit goals in Settings" title="Edit goals in Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>`;
+        ${this.quickOpen ? this.quickSettingsHtml() : ''}
+        <button type="button" class="dash-goals-btn${this.quickOpen ? ' open' : ''}" aria-label="Quick goal settings" aria-expanded="${this.quickOpen}" title="Quick goal settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>`;
 
     return `
       <div class="dashboard-card${this.collapsed ? ' collapsed' : ''}">

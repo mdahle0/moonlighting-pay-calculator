@@ -20,10 +20,48 @@ const Calendar = {
   render() {
     Dashboard.render();
     this.renderMonth();
+    this.renderVacationList();
     this.renderSecondaryStats();
     this.renderOutlook();
     Paychecks.render();
     Stats.render();
+  },
+
+  // Every vacation period that touches this year (Settings > Year), oldest first.
+  // Tap one to jump the calendar to the month it starts in. Ones that are over
+  // stay on the list, greyed out.
+  renderVacationList() {
+    const yb = yearBounds();
+    const todayStr = todayISO();
+    const periods = (Store.getSettings().vacations || [])
+      .filter(v => v.end >= yb.start && v.start <= yb.end)
+      .slice().sort((a, b) => a.start.localeCompare(b.start));
+    const days = v => Math.round((parseISO(v.end) - parseISO(v.start)) / 86400000) + 1;
+    // Days inside the year only (a period can poke over either end).
+    const inYear = periods.reduce((s, v) => s + days({
+      start: v.start < yb.start ? yb.start : v.start, end: v.end > yb.end ? yb.end : v.end }), 0);
+    document.getElementById('vacationTotal').textContent = inYear ? `${inYear} ${inYear === 1 ? 'day' : 'days'}` : '';
+
+    // A pay-period year runs across two calendar years, so show the year when the list does.
+    const spansYears = periods.length && periods[0].start.slice(0, 4) !== periods[periods.length - 1].end.slice(0, 4);
+    const fmt = iso => fmtDateHuman(iso) + (spansYears ? ', ' + iso.slice(0, 4) : '');
+    const items = periods.map(v => {
+      const n = days(v);
+      const label = v.start === v.end ? fmt(v.start) : `${fmt(v.start)} \u2013 ${fmt(v.end)}`;
+      return `<button type="button" class="vac-item${v.end < todayStr ? ' done' : ''}" data-start="${v.start}" ` +
+        `aria-label="${label}, ${n} ${n === 1 ? 'day' : 'days'}${v.end < todayStr ? ', over' : ''}. Show in calendar">` +
+        `<span>${label}</span><span class="vac-days">${n} ${n === 1 ? 'day' : 'days'}</span></button>`;
+    }).join('');
+    const planned = Settings.plannedOffDays();
+    const el = document.getElementById('calendarVacations');
+    el.innerHTML = (items || '<p class="muted vac-empty">None logged. Tap a day on the calendar and tick \u201cVacation day\u201d.</p>') +
+      (planned ? `<p class="muted vac-planned">Plus ${planned} ${planned === 1 ? 'day' : 'days'} off expected, not logged (Settings \u2192 Goals).</p>` : '');
+    el.querySelectorAll('.vac-item').forEach(b => b.addEventListener('click', () => {
+      this.viewYear = Number(b.dataset.start.slice(0, 4));
+      this.viewMonth = Number(b.dataset.start.slice(5, 7)) - 1;
+      this.render();
+      document.querySelector('.calendar-header').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }));
   },
 
   // Month-to-date is purely what's logged in the app this calendar month.
@@ -244,6 +282,14 @@ function yearBounds(refISO) {
   }
   const y = ref.slice(0, 4);
   return { start: `${y}-01-01`, end: `${y}-12-31` };
+}
+
+// The year that ends the day before year `b` ({ start, end }) begins, by the same
+// rules as yearBounds (so Stats can look back at earlier years).
+function yearBoundsBefore(b) {
+  const lastDay = dayBefore(b.start);
+  if (Store.getSettings().yearMode === 'calendar') return yearBounds(lastDay);
+  return resolveYear('', lastDay, lastDay);
 }
 
 // The most recent pay period that has already been paid (its Friday payday is

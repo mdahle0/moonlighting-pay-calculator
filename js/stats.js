@@ -29,14 +29,19 @@ const Stats = {
     const intro = `<p class="muted stats-intro">Your year: ${yr(yb.start)} – ${yr(yb.end)}. ` +
       'Everything below comes from the exams you logged in the app, except the Yearly goal tracker, which starts from your year-to-date total.</p>';
     el.innerHTML = intro + sections.join('');
+    const yearSel = document.getElementById('payMonthYear');
+    if (yearSel) yearSel.addEventListener('change', () => { this.monthYear = yearSel.value; this.render(); });
   },
+
+  // Year (its first day) picked in the Pay per month card; blank = automatic.
+  monthYear: '',
 
   row(label, value, cls) {
     return `<div class="stat-line${cls ? ' ' + cls : ''}"><span>${label}</span><span class="money">${value}</span></div>`;
   },
 
-  card(title, body, note) {
-    return `<div class="card"><h3>${title}</h3>${body}${note ? `<p class="muted stat-note">${note}</p>` : ''}</div>`;
+  card(title, body, note, rawTitle) {
+    return `<div class="card"><h3${rawTitle ? ' class="card-head"' : ''}>${title}</h3>${body}${note ? `<p class="muted stat-note">${note}</p>` : ''}</div>`;
   },
 
   // Yearly goal tracker card: what's left of the Year goal, spread over the working days and
@@ -88,13 +93,34 @@ const Stats = {
     return this.card(CARD, body, 'Working days leave out vacation and federal holidays, and count today until your end-of-day time (Settings). The projection keeps your average per finished working day.' + per);
   },
 
-  // Gross pay for each month of the year, grouped by the month each paycheck is
-  // paid (its Friday payday), with the number of paychecks in parentheses. Uses
-  // the same per-paycheck amounts as the Pay history tab, including any you
-  // adjusted there, so the year total here matches that tab.
+  // That year's paychecks, oldest first, skipping the empty stretch before the
+  // first exam you logged (those periods were never logged here).
+  monthYearRows(yb) {
+    const rows = Paychecks.periodsThisYear(yb).rows.slice().reverse();
+    const firstWithPay = rows.findIndex(r => r.computed > 0 || r.actual != null);
+    return firstWithPay < 0 ? [] : rows.slice(firstWithPay);
+  },
+
+  // Gross pay for each month of a year (this year by default; pick another with
+  // the year box), grouped by the month each paycheck is paid (its Friday
+  // payday), with the number of paychecks in parentheses. Uses the same
+  // per-paycheck amounts as the Pay history tab, including any you adjusted
+  // there, so the year total matches that tab.
   payPerMonthCard() {
-    const rows = Paychecks.periodsThisYear().rows.slice().reverse();   // oldest first
-    if (!rows.length) return this.card('Pay per month', '<p class="muted">Shows after your first pay period of the year.</p>');
+    const years = Paychecks.years(false);
+    let sel = years.find(y => y.yb.start === this.monthYear);
+    if (!sel) {
+      // Right after a new year starts it has no pay yet: open on the latest year that does.
+      sel = years.find(y => this.monthYearRows(y.yb).length) || years[0];
+    }
+    const rows = this.monthYearRows(sel.yb);
+    const skipped = Paychecks.periodsThisYear(sel.yb).rows.length - rows.length;
+    const picker = years.length > 1
+      ? `<select id="payMonthYear" class="card-select" aria-label="Year">${years.map(y =>
+          `<option value="${y.yb.start}"${y === sel ? ' selected' : ''}>${y.label}</option>`).join('')}</select>`
+      : '';
+    const title = `<span>Pay per month</span>${picker}`;
+    if (!rows.length) return this.card(title, '<p class="muted">Shows after your first pay period of the year.</p>', null, true);
     const months = [];
     for (const r of rows) {
       const key = r.payday.slice(0, 7);
@@ -113,8 +139,10 @@ const Stats = {
     const body = months.map(m => this.row(label(m), `${fmtMoney(m.total)} <span class="stat-count">(${count(m.n)})</span>`)).join('') +
       this.row('Year total', `${fmtMoney(total)} <span class="stat-count">(${count(rows.length)})</span>`, 'stat-total-line');
     const inProgress = rows.some(r => r.inProgress);
-    return this.card('Pay per month', body,
-      'Gross pay by the month each paycheck is paid, matching the Pay history tab' + (inProgress ? '. The current pay period is still in progress.' : '.'));
+    return this.card(title, body,
+      'Gross pay by the month each paycheck is paid, including any amounts you adjusted on the Pay history tab' +
+      (inProgress ? '. The current pay period is still in progress.' : '.') +
+      (skipped ? ' Pay periods before your first logged exams aren\u2019t shown.' : ''), true);
   },
 
   periodsCard(yb, todayStr) {

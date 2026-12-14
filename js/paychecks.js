@@ -1,5 +1,5 @@
-// Pay history tab: one row per pay period ending inside the current year
-// (Settings > Year), newest first, with each period's gross pay and a running
+// Pay history tab: one row per pay period ending inside the chosen year (this
+// year by default, others from the year box; Settings > Year), newest first, with each period's gross pay and a running
 // year total. Gross comes from the logged exams; the real paycheck can differ
 // by a few dollars, so "Edit amounts" lets any row be overwritten. Overrides
 // are keyed by the period's start date and shared across devices via settings
@@ -9,6 +9,8 @@
 // so it can legitimately differ from the sum of this list.
 const Paychecks = {
   editing: false,
+  // Year (its first day) picked in the year box; blank = this year.
+  year: '',
 
   init() {
     document.getElementById('paychecksEditBtn').addEventListener('click', () => {
@@ -18,12 +20,36 @@ const Paychecks = {
     this.render();
   },
 
+  // The years the year boxes (here and on Stats) offer, newest first: this year,
+  // then back through the year holding the first exam logged in the app.
+  // includeLast keeps last year on the list even with nothing logged, so its final
+  // stub total can still be entered. Each is { yb, label }.
+  years(includeLast) {
+    let first = '';
+    for (const e of Store.data.entries) if (!first || e.date < first) first = e.date;
+    const list = [];
+    let yb = yearBounds();
+    for (let i = 0; i < 15; i++) {
+      list.push({ yb });
+      if (!(first && yb.start > first) && !(includeLast && i === 0)) break;
+      yb = yearBoundsBefore(yb);
+    }
+    // Named by the year it ends in (a pay-period year is the year its paychecks are paid in).
+    const names = list.map(y => String(y.yb.end.slice(0, 4)));
+    const short = iso => parseISO(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: '2-digit' });
+    list.forEach((y, i) => {
+      y.label = (names.filter(n => n === names[i]).length > 1 ? `${short(y.yb.start)} \u2013 ${short(y.yb.end)}` : names[i]) +
+        (i === 0 ? ' (this year)' : '');
+    });
+    return list;
+  },
+
   // Pay periods that end within the year and have already started.
-  periodsThisYear() {
+  periodsThisYear(yearB) {
     const settings = Store.getSettings();
     const actuals = settings.paycheckActuals || {};
     const todayStr = todayISO();
-    const yb = yearBounds();
+    const yb = yearB || yearBounds();
     const rows = [];
     for (let p = currentPeriodBounds(yb.start); p.start <= todayStr && p.start <= yb.end;
          p = currentPeriodBounds(dayAfter(p.end))) {
@@ -37,22 +63,56 @@ const Paychecks = {
   },
 
   render() {
-    const { rows, yb } = this.periodsThisYear();
+    const years = this.years(true);
+    const sel = years.find(y => y.yb.start === this.year) || years[0];
+    const { rows, yb } = this.periodsThisYear(sel.yb);
     const total = rows.reduce((s, r) => s + r.gross, 0);
+    // Last year (the one just before the current one) also takes the total printed
+    // on your final pay stub, which feeds the Calendar's "Last year total".
+    const isLast = yb.end === dayBefore(yearBounds().start);
+    const stub = Number(Store.getSettings().previousYearTotal) || 0;
     const editBtn = document.getElementById('paychecksEditBtn');
     editBtn.textContent = this.editing ? 'Done' : 'Edit amounts';
     editBtn.classList.toggle('primary-btn', this.editing);
     editBtn.classList.toggle('secondary-btn', !this.editing);
 
+    const yearSel = document.getElementById('paychecksYear');
+    yearSel.style.display = years.length > 1 ? '' : 'none';
+    yearSel.innerHTML = years.map(y => `<option value="${y.yb.start}"${y === sel ? ' selected' : ''}>${y.label}</option>`).join('');
+    yearSel.onchange = () => { this.year = yearSel.value; this.render(); };
+
     document.getElementById('paychecksTotal').textContent = fmtMoney(total);
     document.getElementById('paychecksTotalLabel').textContent =
       `${rows.length} ${rows.length === 1 ? 'paycheck' : 'paychecks'}, gross`;
+    const stubEl = document.getElementById('paychecksStub');
+    if (isLast && stub > 0 && !this.editing) {
+      const diff = Math.round((stub - total) * 100) / 100;
+      stubEl.innerHTML = `Final stub total <b class="money">${fmtMoney(stub)}</b>` +
+        (Math.abs(diff) >= 0.005 ? ` <span class="${diff > 0 ? 'ahead' : 'behind'}">(${diff > 0 ? '+' : '\u2212'}${fmtMoney(Math.abs(diff))} vs. the list)</span>` : '');
+      stubEl.style.display = '';
+    } else {
+      stubEl.style.display = 'none';
+    }
     document.getElementById('paychecksNote').textContent = this.editing
-      ? 'Type the real gross from a paycheck to correct it. Typing the logged amount back clears the change.'
-      : `Pay periods ending ${fmtDateHuman(yb.start, true)} – ${fmtDateHuman(yb.end, true)}, from your logged exams. Tap Edit amounts to match a real paycheck. This total can differ from Year to date, which comes from the figure in Settings plus exams logged since.`;
+      ? (isLast ? 'Type each paycheck\u2019s real gross, and your final stub total at the top. Typing the logged amount back clears a change.'
+                : 'Type the real gross from a paycheck to correct it. Typing the logged amount back clears the change.')
+      : `Pay periods ending ${fmtDateHuman(yb.start, true)} \u2013 ${fmtDateHuman(yb.end, true)}, from your logged exams. Tap Edit amounts to match a real paycheck.` +
+        (sel === years[0] ? ' This can differ from Year to date, which comes from the figure in Settings plus exams logged since.' : '');
 
     const list = document.getElementById('paychecksList');
-    list.innerHTML = rows.map(r => `
+    const finalRow = isLast && this.editing ? `
+      <div class="paycheck-row paycheck-final">
+        <div class="paycheck-info">
+          <div class="paycheck-date">Year total</div>
+          <div class="muted paycheck-sub">From your final stub</div>
+        </div>
+        <div class="paycheck-edit">
+          <span class="paycheck-dollar">$</span>
+          <input type="number" id="finalYearTotal" class="paycheck-input money" step="0.01" min="0" inputmode="decimal"
+                 value="${stub > 0 ? stub.toFixed(2) : ''}" placeholder="${total.toFixed(2)}" aria-label="Final year total from your last pay stub" />
+        </div>
+      </div>` : '';
+    list.innerHTML = finalRow + rows.map(r => `
       <div class="paycheck-row${r.actual != null ? ' edited' : ''}" data-start="${r.start}" data-computed="${r.computed}">
         <div class="paycheck-info">
           <div class="paycheck-date">${fmtDateHuman(r.payday)}${r.inProgress ? ' <span class="muted">· so far</span>' : ''}${r.actual != null && !this.editing ? ' <span class="paycheck-tag">adjusted</span>' : ''}</div>
@@ -65,9 +125,14 @@ const Paychecks = {
                    value="${r.gross.toFixed(2)}" aria-label="Gross for the paycheck on ${fmtDateHuman(r.payday)}" />
             <button type="button" class="link-btn paycheck-reset" ${r.actual != null ? '' : 'hidden'}>Reset</button>
           </div>` : `<div class="paycheck-amt money">${fmtMoney(r.gross)}</div>`}
-      </div>`).join('') || '<p class="muted">No pay periods yet this year.</p>';
+      </div>`).join('') || `<p class="muted">No pay periods ${sel === years[0] ? 'yet this year' : 'logged for this year'}.</p>`;
 
-    list.querySelectorAll('.paycheck-row').forEach(row => {
+    const finalInput = document.getElementById('finalYearTotal');
+    if (finalInput) finalInput.addEventListener('change', () => {
+      Store.updateSettings({ previousYearTotal: Math.round(Math.max(0, parseFloat(finalInput.value) || 0) * 100) / 100 });
+      Calendar.render();
+    });
+    list.querySelectorAll('.paycheck-row:not(.paycheck-final)').forEach(row => {
       const input = row.querySelector('.paycheck-input');
       if (!input) return;
       const start = row.dataset.start;

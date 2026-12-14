@@ -62,6 +62,10 @@ function defaultData() {
       // goal (what each period must earn to stay on pace), plus this % buffer.
       autoPayPeriodGoal: false,
       autoGoalBuffer: 0,
+      // Settings > Goals (auto goal): days off still expected this year that
+      // are NOT logged as vacation (logged vacation counts on its own). { days, year } where year is the year's first
+      // day, so it stops applying once that year is over.
+      plannedOff: null,
       // Settings > Goals: the hour (local time) from which today counts as a
       // finished day for pace. 24 = midnight (today never finishes early).
       dayEndHour: 18,

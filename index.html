@@ -64,6 +64,11 @@
         <div id="calendarGrid" class="calendar-grid"></div>
         <div id="finalPeriodNote" class="final-period-note" style="display: none;"></div>
 
+        <div class="card" id="vacationListCard">
+          <h3 class="card-head"><span>🧳 Vacation this year</span><span class="muted vac-total" id="vacationTotal"></span></h3>
+          <div id="calendarVacations"></div>
+        </div>
+
         <div class="card" id="secondaryStatsCard">
           <div class="stat-row">
             <div class="stat-card">
@@ -167,10 +172,12 @@
       <section id="tab-paychecks" class="tab-panel">
         <h2>Pay history</h2>
         <div class="card" id="paychecksCard">
+          <select id="paychecksYear" class="card-select paychecks-year" aria-label="Year" style="display: none;"></select>
           <div class="paychecks-total-row">
             <span class="muted" id="paychecksTotalLabel"></span>
             <strong class="money" id="paychecksTotal"></strong>
           </div>
+          <div class="paychecks-stub muted" id="paychecksStub" style="display: none;"></div>
           <p class="muted paychecks-note" id="paychecksNote"></p>
           <button type="button" id="paychecksEditBtn" class="secondary-btn paychecks-edit-btn">Edit amounts</button>
           <div id="paychecksList"></div>
@@ -189,83 +196,6 @@
           <div class="account-row" id="accountCard" style="display: none;">
             <span class="muted">Logged in as <strong id="accountEmail"></strong></span>
             <button id="logoutBtn" class="secondary-btn">Log out</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>Pay</h3>
-          <div class="form-row">
-            <label>Type
-              <select id="periodType">
-                <option value="weekly">Weekly</option>
-                <option value="biweekly">Every 2 weeks</option>
-              </select>
-            </label>
-            <label>Period start date
-              <input type="date" id="periodAnchor" />
-            </label>
-          </div>
-          <label class="stacked-label">Take-home % of gross (optional)
-            <input type="number" id="takeHomePercentInput" min="0" max="100" step="0.1" placeholder="e.g. 72" />
-          </label>
-        </div>
-
-        <div class="card" id="yearCard">
-          <h3>Year</h3>
-          <label class="stacked-label">Year type
-            <select id="yearMode">
-              <option value="custom">Pay-period year (follows your paydays)</option>
-              <option value="calendar">Calendar year (Jan 1 &ndash; Dec 31)</option>
-            </select>
-          </label>
-          <div id="customYearFields" style="display: none;">
-            <div class="form-row">
-              <label>First day (optional)
-                <input type="date" id="yearStartInput" />
-              </label>
-              <label>Last day (optional)
-                <input type="date" id="yearEndInput" />
-              </label>
-            </div>
-          </div>
-          <p class="muted" id="yearRangeNote"></p>
-        </div>
-
-        <div class="card">
-          <h3>Year to date</h3>
-          <div class="form-row">
-            <label>Earned so far
-              <input type="number" id="ytdBaselineInput" step="0.01" min="0" />
-            </label>
-            <label>As of (period end, not payday)
-              <input type="date" id="ytdBaselineDateInput" />
-            </label>
-          </div>
-          <p class="muted" id="ytdAsOfNote"></p>
-          <label class="stacked-label">Last year's total (optional)
-            <input type="number" id="previousYearTotalInput" step="0.01" min="0" />
-          </label>
-        </div>
-
-        <div class="card">
-          <h3>Vacation</h3>
-          <div id="vacationList"></div>
-          <div class="form-row">
-            <label>First day
-              <input type="date" id="vacationStartInput" />
-            </label>
-            <label>Last day
-              <input type="date" id="vacationEndInput" />
-            </label>
-          </div>
-          <button type="button" id="addVacationBtn" class="secondary-btn">+ Add vacation</button>
-          <p class="muted" id="vacationError" style="display: none; color: var(--danger);"></p>
-          <div class="settings-row">
-            <span>Skip federal holidays</span>
-            <label class="toggle-switch" title="No scans are read on federal holidays, so they don't count as working days">
-              <input type="checkbox" id="skipHolidaysToggle" />
-              <span class="toggle-slider"></span>
-            </label>
           </div>
         </div>
 
@@ -315,12 +245,16 @@
                 <option value="25">+25%</option>
               </select>
             </label>
+            <label class="stacked-label" id="plannedOffRow">Days off still to come this year, not yet logged as vacation
+              <input type="number" id="plannedOffDays" step="1" min="0" max="366" inputmode="numeric" placeholder="0" />
+            </label>
           </div>
           <p class="muted" id="autoGoalNote"></p>
-          <label class="stacked-label">Daily goal (blank = automatic)
+          <div class="form-row">
+          <label class="stacked-label">Daily goal (blank = auto)
             <input type="number" id="dailyGoal" step="1" min="0" placeholder="Automatic" />
           </label>
-          <label class="stacked-label">Today counts as finished at
+          <label class="stacked-label">Day counts as done at
             <select id="dayEndHour">
               <option value="12">Noon</option>
               <option value="15">3 PM</option>
@@ -329,6 +263,7 @@
               <option value="24">Midnight</option>
             </select>
           </label>
+          </div>
         </div>
 
         <div class="card">
@@ -340,11 +275,77 @@
               <span class="toggle-slider"></span>
             </label>
           </div>
-          <div class="form-row">
-            <button type="button" class="secondary-btn" id="previewConfettiBtn">Preview confetti</button>
-            <button type="button" class="secondary-btn" id="previewFireworksBtn">Preview fireworks</button>
-          </div>
+          <div class="preview-row muted">Preview: <button type="button" class="link-btn" id="previewConfettiBtn">confetti</button> · <button type="button" class="link-btn" id="previewFireworksBtn">fireworks</button></div>
         </div>
+
+        <details class="card collapsible" id="payYearCard">
+          <summary><h3>Pay &amp; year</h3></summary>
+          <h4 class="settings-sub first">Pay</h4>
+          <div class="form-row">
+            <label>Type
+              <select id="periodType">
+                <option value="weekly">Weekly</option>
+                <option value="biweekly">Every 2 weeks</option>
+              </select>
+            </label>
+            <label>Period start date
+              <input type="date" id="periodAnchor" />
+            </label>
+          </div>
+          <label class="stacked-label">Take-home % of gross (optional)
+            <input type="number" id="takeHomePercentInput" min="0" max="100" step="0.1" placeholder="e.g. 72" />
+          </label>
+          <h4 class="settings-sub" id="yearCard">Year</h4>
+          <label class="stacked-label">Year type
+            <select id="yearMode">
+              <option value="custom">Pay-period year (follows your paydays)</option>
+              <option value="calendar">Calendar year (Jan 1 &ndash; Dec 31)</option>
+            </select>
+          </label>
+          <div id="customYearFields" style="display: none;">
+            <div class="form-row">
+              <label>First day (optional)
+                <input type="date" id="yearStartInput" />
+              </label>
+              <label>Last day (optional)
+                <input type="date" id="yearEndInput" />
+              </label>
+            </div>
+          </div>
+          <p class="muted" id="yearRangeNote"></p>
+          <h4 class="settings-sub">Year to date</h4>
+          <div class="form-row">
+            <label>Earned so far
+              <input type="number" id="ytdBaselineInput" step="0.01" min="0" />
+            </label>
+            <label>As of (period end, not payday)
+              <input type="date" id="ytdBaselineDateInput" />
+            </label>
+          </div>
+          <p class="muted" id="ytdAsOfNote"></p>
+        </details>
+
+        <details class="card collapsible" id="vacationCard">
+          <summary><h3>Vacation</h3></summary>
+          <div id="vacationList"></div>
+          <div class="form-row">
+            <label>First day
+              <input type="date" id="vacationStartInput" />
+            </label>
+            <label>Last day
+              <input type="date" id="vacationEndInput" />
+            </label>
+          </div>
+          <button type="button" id="addVacationBtn" class="secondary-btn">+ Add vacation</button>
+          <p class="muted" id="vacationError" style="display: none; color: var(--danger);"></p>
+          <div class="settings-row">
+            <span>Skip federal holidays</span>
+            <label class="toggle-switch" title="No scans are read on federal holidays, so they don't count as working days">
+              <input type="checkbox" id="skipHolidaysToggle" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </details>
 
         <details class="card collapsible">
           <summary><h3>Sites &amp; rates</h3></summary>

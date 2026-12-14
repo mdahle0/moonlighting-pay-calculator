@@ -104,13 +104,6 @@ const Settings = {
       Calendar.render();
     });
 
-    const previousYearTotalInput = document.getElementById('previousYearTotalInput');
-    previousYearTotalInput.value = settings.previousYearTotal || '';
-    previousYearTotalInput.addEventListener('change', () => {
-      Store.updateSettings({ previousYearTotal: parseFloat(previousYearTotalInput.value) || 0 });
-      Calendar.render();
-    });
-
     document.getElementById('addVacationBtn').addEventListener('click', () => this.addVacation());
     this.renderVacations();
     const holidays = document.getElementById('skipHolidaysToggle');
@@ -134,11 +127,7 @@ const Settings = {
     const dailyGoal = document.getElementById('dailyGoal');
     const savedDaily = Number(Store.getSettings().dailyGoal) || 0;
     dailyGoal.value = savedDaily > 0 ? savedDaily : '';
-    dailyGoal.addEventListener('change', () => {
-      Store.updateSettings({ dailyGoal: Math.max(0, parseFloat(dailyGoal.value) || 0) });
-      Calendar.render();
-      ManualEntry.renderDateStrip();
-    });
+    dailyGoal.addEventListener('change', () => this.setDailyGoal(dailyGoal.value));
     document.getElementById('previewConfettiBtn').addEventListener('click', () => Celebrate.play('payPeriod'));
     document.getElementById('previewFireworksBtn').addEventListener('click', () => Celebrate.play('year'));
 
@@ -229,28 +218,76 @@ const Settings = {
     toggle.checked = !!settings.autoPayPeriodGoal;
     buffer.value = String(settings.autoGoalBuffer || 0);
 
-    toggle.addEventListener('change', () => {
-      const patch = { autoPayPeriodGoal: toggle.checked };
-      if (toggle.checked) {
-        // Make sure one of the two goal slots is a Pay period goal.
-        const goals = [...(Store.getSettings().goals || [{ type: '', amount: 0 }, { type: '', amount: 0 }])];
-        if (!goals.some(g => g.type === 'payPeriod')) {
-          const empty = goals.findIndex(g => !g.type);
-          if (empty !== -1) {
-            goals[empty] = { type: 'payPeriod', amount: 0 };
-            patch.goals = goals;
-            document.getElementById(`goal${empty + 1}Type`).value = 'payPeriod';
-          }
+    toggle.addEventListener('change', () => this.setAutoGoal(toggle.checked));
+    buffer.addEventListener('change', () => this.setAutoBuffer(buffer.value));
+    const off = document.getElementById('plannedOffDays');
+    off.value = this.plannedOffDays() || '';
+    off.addEventListener('change', () => this.setPlannedOffDays(off.value));
+    this.refreshAutoGoalUI();
+  },
+
+  // The setters below are shared by this page and the hub's quick settings
+  // (Dashboard), so both always change the same saved values.
+  setAutoGoal(on) {
+    const patch = { autoPayPeriodGoal: !!on };
+    if (on) {
+      // Make sure one of the two goal slots is a Pay period goal.
+      const goals = [...(Store.getSettings().goals || [{ type: '', amount: 0 }, { type: '', amount: 0 }])];
+      if (!goals.some(g => g.type === 'payPeriod')) {
+        const empty = goals.findIndex(g => !g.type);
+        if (empty !== -1) {
+          goals[empty] = { type: 'payPeriod', amount: 0 };
+          patch.goals = goals;
         }
       }
-      Store.updateSettings(patch);
-      this.refreshAutoGoalUI();
-      Calendar.render();
-    });
-    buffer.addEventListener('change', () => {
-      Store.updateSettings({ autoGoalBuffer: Number(buffer.value) || 0 });
-      this.refreshAutoGoalUI();
-      Calendar.render();
+    }
+    Store.updateSettings(patch);
+    this.syncGoalControls();
+    Calendar.render();
+  },
+
+  setAutoBuffer(value) {
+    Store.updateSettings({ autoGoalBuffer: Number(value) || 0 });
+    this.syncGoalControls();
+    Calendar.render();
+  },
+
+  // Days off still to come this year that are not logged as vacation (0 = none, or set for another year).
+  plannedOffDays() {
+    const po = Store.getSettings().plannedOff;
+    return po && po.year === yearBounds().start && po.days > 0 ? po.days : 0;
+  },
+
+  setPlannedOffDays(value) {
+    const days = Math.min(366, Math.max(0, Math.round(parseFloat(value) || 0)));
+    Store.updateSettings({ plannedOff: days ? { days, year: yearBounds().start } : null });
+    this.syncGoalControls();
+    Calendar.render();
+    ManualEntry.renderDateStrip();
+  },
+
+  setDailyGoal(value) {
+    Store.updateSettings({ dailyGoal: Math.max(0, parseFloat(value) || 0) });
+    this.syncGoalControls();
+    Calendar.render();
+    ManualEntry.renderDateStrip();
+  },
+
+  // Puts the saved goal values back into this page's controls (after a change
+  // made from the hub's quick settings).
+  syncGoalControls() {
+    const settings = Store.getSettings();
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    const toggle = document.getElementById('autoGoalToggle');
+    if (toggle) toggle.checked = !!settings.autoPayPeriodGoal;
+    set('autoGoalBuffer', String(settings.autoGoalBuffer || 0));
+    set('plannedOffDays', this.plannedOffDays() || '');
+    const daily = Number(settings.dailyGoal) || 0;
+    set('dailyGoal', daily > 0 ? daily : '');
+    [1, 2].forEach(n => {
+      const g = (settings.goals || [])[n - 1] || { type: '', amount: 0 };
+      set(`goal${n}Type`, g.type || '');
+      set(`goal${n}Amount`, g.amount || '');
     });
     this.refreshAutoGoalUI();
   },
@@ -271,19 +308,27 @@ const Settings = {
       input.placeholder = input.disabled ? 'Auto' : '';
     });
 
-    const note = document.getElementById('autoGoalNote');
-    if (!on) { note.textContent = ''; return; }
-    if (!hasYear) {
-      note.textContent = 'Set a Year goal above first — the pay period goal is worked out from it.';
-    } else if (!hasPeriodSlot) {
-      note.textContent = 'Both goal slots are in use. Change one of them to Pay period to show this goal.';
-    } else {
+    document.getElementById('autoGoalNote').textContent = this.autoGoalNoteText();
+  },
+
+  // The line under the automatic-goal switch ('' while it's off). Also used by
+  // the hub's quick settings.
+  autoGoalNoteText() {
+    const settings = Store.getSettings();
+    if (!settings.autoPayPeriodGoal) return '';
+    const goals = settings.goals || [];
+    const hasYear = goals.some(g => g.type === 'year' && g.amount > 0);
+    const hasPeriodSlot = goals.some(g => g.type === 'payPeriod');
+    if (!hasYear) return 'Set a Year goal in Settings first \u2014 the pay period goal is worked out from it.';
+    if (!hasPeriodSlot) return 'Both goal slots are in use. Change one of them to Pay period to show this goal.';
+    {
       const info = Dashboard.autoPayPeriodInfo();
       const amount = info ? info.amount : null;
       const capped = info && amount > 0 && info.buffer === 0 && (Number(settings.autoGoalBuffer) || 0) > 0;
-      note.textContent = amount === 0
-        ? 'Nothing needed this pay period — your Year goal is already covered.'
+      return amount === 0
+        ? 'Nothing needed this pay period \u2014 your Year goal is already covered.'
         : `This pay period's goal: ${fmtMoney(amount)}.` +
+          (info && info.offDays ? ` Counts ${info.offDays} expected ${info.offDays === 1 ? 'day' : 'days'} off still to come.` : '') +
           (capped ? ' (No buffer: this is exactly what finishes your Year goal.)' : '');
     }
   },
