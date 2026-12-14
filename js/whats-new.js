@@ -8,6 +8,19 @@
 // opens the latest release any time.
 const RELEASES = [
   {
+    id: '2026-12-stats-years',
+    title: "What's new",
+    items: [
+      '<b>Pay per month now has a year box</b> on the Stats tab, so you can look back at earlier years, month by month. It shows the years you have logged exams for, and picks the most recent one with pay when the new year has just started.',
+      '<b>Pay history has a year box</b>, so you can open last year, correct each paycheck, and type your final pay stub total at the top. It feeds the Last year total on the Calendar. That box is gone from Settings.',
+      'Settings is tidier: Goals sits near the top, and Pay &amp; year and Vacation are tap-to-open like Sites &amp; rates.',
+      '<b>Planned days off:</b> with the automatic pay period goal on, Settings \u2192 Goals has a "Days off still to come" box. Enter the days you expect to take that are not logged as vacation yet, and the goal spreads the rest of the year over fewer days. Vacation you log counts on its own, so do not enter it here too.',
+      '<b>Quick goal settings:</b> tap the sliders button in the hub corner to turn the automatic pay period goal on or off, change its buffer, enter unlogged days off, or set a daily goal, right where you are. "All settings" takes you to the full Goals card.',
+      'The payday total at the top of the hub is shorter: "\u2026" while the pay period is still adding up, and a white check once it is final.'
+    ],
+    action: { label: 'Open Stats', tab: 'stats' }
+  },
+  {
     id: '2026-12-daily-target',
     title: "What's new",
     items: [
@@ -68,7 +81,11 @@ const WhatsNew = {
       const a = RELEASES[0].action;
       this.close();
       document.querySelector(`.tab-btn[data-tab="${a.tab}"]`).click();
-      if (a.scrollTo) document.getElementById(a.scrollTo)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (a.scrollTo) {
+        const target = document.getElementById(a.scrollTo);
+        if (target && target.closest('details')) target.closest('details').open = true;
+        target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     });
     this.maybeShow();
   },

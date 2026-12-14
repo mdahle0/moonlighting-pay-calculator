@@ -777,3 +777,41 @@ body.hub-collapsed[data-tab="log"] .profile-row { display: none; }
 
 /* Check after the payday total once the pay period is over */
 .dash-done { color: var(--text); font-weight: 700; margin-left: 4px; }
+
+/* Stats: the year box in the Pay per month card's title */
+h3.card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.card-select { width: auto; max-width: 60%; padding: 4px 8px; font-size: 13px; }
+
+/* Hub quick goal settings (opened from the corner button) */
+.dash-goals-btn.open { color: var(--accent); background: var(--accent-soft); }
+.dash-quick { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
+.dash-quick-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; margin-bottom: 2px; }
+.dash-quick-head .link-btn { font-size: 12px; font-weight: 500; padding: 4px 0; }
+.dash-quick-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; padding: 4px 0; margin: 0; }
+.dash-quick-row > span:first-child { min-width: 0; }
+.dash-quick-row select, .dash-quick-row input[type="number"] { width: 96px; flex-shrink: 0; padding: 5px 8px; font-size: 13px; margin: 0; text-align: right; }
+.dash-quick-row select { text-align: left; }
+.dash-quick-note { margin: 4px 0 2px; font-size: 11px; }
+
+/* Calendar tab: this year's vacation list */
+.vac-total { font-size: 12px; font-weight: 500; }
+.vac-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; margin: 0 0 6px; font-size: 14px; text-align: left; color: var(--text); background: var(--surface-2, transparent); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.vac-item:active { background: var(--accent-soft); }
+.vac-item .vac-days { color: var(--muted); font-size: 12px; flex-shrink: 0; }
+.vac-item.done { opacity: 0.45; }
+.vac-empty, .vac-planned { margin: 4px 0 0; font-size: 12px; }
+.calendar-header { scroll-margin-top: 70px; }
+
+/* Pay history: year box + final stub line */
+.paychecks-year { display: block; margin: 0 0 8px auto; max-width: 70%; }
+.paychecks-stub { font-size: 12px; margin: -2px 0 6px; text-align: right; }
+.paychecks-stub .ahead { color: var(--success); }
+.paychecks-stub .behind { color: var(--danger); }
+.paycheck-final { border-bottom: 2px solid var(--border); }
+
+/* Settings: sub-headings inside a combined section, quieter preview links */
+.settings-sub { margin: 16px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.settings-sub.first { margin-top: 0; }
+.preview-row { font-size: 12px; margin-top: 8px; }
+.preview-row .link-btn { font-size: 12px; padding: 4px 2px; }
+#yearCard { scroll-margin-top: 80px; }
