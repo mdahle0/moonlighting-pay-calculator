@@ -12,6 +12,7 @@ const RELEASES = [
     title: "What's new",
     items: [
       '<b>Pay per month now has a year box</b> on the Stats tab, so you can look back at earlier years, month by month. It shows the years you have logged exams for, and picks the most recent one with pay when the new year has just started.',
+      '<b>Steadier automatic goals:</b> every working day (Monday to Friday, not on vacation or a holiday) now carries the same daily target. The pay period goal is that daily rate times the period\u2019s working days, so it stays about the same from period to period. It only moves, a little at a time, when you get ahead or behind.',
       '<b>Pay history has a year box</b>, so you can open last year, correct each paycheck, and type your final pay stub total at the top. It feeds the Last year total on the Calendar. That box is gone from Settings.',
       'Settings is tidier: Goals sits near the top, and Pay &amp; year and Vacation are tap-to-open like Sites &amp; rates.',
       '<b>Planned days off:</b> with the automatic pay period goal on, Settings \u2192 Goals has a "Days off still to come" box. Enter the days you expect to take that are not logged as vacation yet, and the goal spreads the rest of the year over fewer days. Vacation you log counts on its own, so do not enter it here too.',
