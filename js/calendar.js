@@ -111,7 +111,7 @@ const Calendar = {
     };
     el.innerHTML = `
       <div class="outlook-total money">${fmtWhole(p.projected)}</div>
-      <div class="muted">on pace for the year, at your average of ${fmtWhole(p.perDay)} per day (vacation and holidays not counted)</div>
+      <div class="muted">on pace for the year, at your average of ${fmtWhole(p.perDay)} per working day (weekends, vacation, holidays and days off still to come not counted)</div>
       ${yearGoal ? compare(`vs. ${fmtWhole(yearGoal.amount)} goal`, yearGoal.amount) : ''}
       ${settings.previousYearTotal > 0 ? compare(`vs. last year (${fmtWhole(settings.previousYearTotal)})`, settings.previousYearTotal) : ''}`;
   },

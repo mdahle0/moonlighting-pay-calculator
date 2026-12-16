@@ -60,7 +60,7 @@ const Stats = {
       // Goal hit: show when, and how far ahead of the year's pace that was.
       const hit = Dashboard.yearGoalHit(goal);
       const proj = Dashboard.projectYear();
-      const projRow = proj ? this.row('Projected year-end total', fmtWhole(proj.projected)) : '';
+      const projRow = proj ? this.row('Predicted annual total', fmtWhole(proj.projected)) : '';
       if (!hit) return this.card(CARD, body + this.row('Goal reached', fmtWhole(ytd - goal) + ' over', 'ahead') + projRow);
       const date = parseISO(hit.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
       const ahead = availableDays(dayAfter(hit.date), yb.end, true);
@@ -88,9 +88,9 @@ const Stats = {
     }
     // Where the year ends up if you keep earning at your average so far.
     const proj = Dashboard.projectYear();
-    if (proj) body += this.row('Projected year-end total', fmtWhole(proj.projected));
+    body += this.row('Predicted annual total', proj ? fmtWhole(proj.projected) : 'After the first month');
     const per = periodsLeft ? ` ${periodsLeft} pay ${periodsLeft === 1 ? 'period remains' : 'periods remain'}, counting the current one.` : '';
-    return this.card(CARD, body, 'Working days are weekdays that are not vacation or federal holidays, and count today until your end-of-day time (Settings). The projection keeps your average so far.' + per);
+    return this.card(CARD, body, 'Working days are weekdays that are not vacation or federal holidays, and count today until your end-of-day time (Settings). The predicted total keeps your average per working day so far, and leaves out weekends, vacation, holidays and the working days off you have set to come (Settings \u2192 Goals).' + per);
   },
 
   // That year's paychecks, oldest first, skipping the empty stretch before the
@@ -168,16 +168,25 @@ const Stats = {
   },
 
   daysCard(entries) {
-    const byDay = {};
-    for (const e of entries) byDay[e.date] = (byDay[e.date] || 0) + e.amount;
-    const days = Object.entries(byDay).filter(([, a]) => a > 0);
-    if (!days.length) return this.card('Days worked', '<p class="muted">Log some exams to see this.</p>');
+    const sumByDay = list => {
+      const byDay = {};
+      for (const e of list) byDay[e.date] = (byDay[e.date] || 0) + e.amount;
+      return Object.entries(byDay).filter(([, a]) => a > 0);
+    };
+    const days = sumByDay(entries);
+    // The biggest single day across every year you have logged exams for.
+    const allDays = sumByDay(Store.data.entries || []);
+    const withYear = iso => parseISO(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    const largest = allDays.length ? allDays.reduce((a, b) => (b[1] > a[1] ? b : a)) : null;
+    const largestRow = largest ? this.row(`Largest day, all time (${withYear(largest[0])})`, fmtMoney(largest[1])) : '';
+    if (!days.length) return this.card('Days worked', '<p class="muted">Log some exams to see this year.</p>' + largestRow);
     const total = days.reduce((s, [, a]) => s + a, 0);
     const best = days.reduce((a, b) => (b[1] > a[1] ? b : a));
     return this.card('Days worked',
       this.row('Days worked this year', String(days.length)) +
       this.row('Average per day worked', fmtMoney(total / days.length)) +
-      this.row(`Best day (${fmtDateHuman(best[0])})`, fmtMoney(best[1])));
+      this.row(`Best day this year (${fmtDateHuman(best[0])})`, fmtMoney(best[1])) +
+      largestRow);
   },
 
   bars(items, total) {

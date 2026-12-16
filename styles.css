@@ -777,6 +777,7 @@ body.hub-collapsed[data-tab="log"] .profile-row { display: none; }
 
 /* Check after the payday total once the pay period is over */
 .dash-done { color: var(--text); font-weight: 700; margin-left: 4px; }
+.dash-counting { color: var(--text); font-weight: 700; }
 
 /* Stats: the year box in the Pay per month card's title */
 h3.card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -789,6 +790,8 @@ h3.card-head { display: flex; justify-content: space-between; align-items: cente
 .dash-quick-head .link-btn { font-size: 12px; font-weight: 500; padding: 4px 0; }
 .dash-quick-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; padding: 4px 0; margin: 0; }
 .dash-quick-row > span:first-child { min-width: 0; }
+.dash-quick-sub { padding-left: 14px; }
+.dash-quick-sub > span:first-child { color: var(--muted); }
 .dash-quick-row select, .dash-quick-row input[type="number"] { width: 96px; flex-shrink: 0; padding: 5px 8px; font-size: 13px; margin: 0; text-align: right; }
 .dash-quick-row select { text-align: left; }
 .dash-quick-note { margin: 4px 0 2px; font-size: 11px; }

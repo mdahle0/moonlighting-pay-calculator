@@ -208,17 +208,20 @@ const Settings = {
     Calendar.render();
   },
 
-  // "Set pay period goal automatically" (+ buffer): the Pay period goal is
-  // derived from the Year goal (Dashboard.autoPayPeriodGoal). While it's on,
-  // the Pay period slot's typed amount is disabled.
+  // The Pay period goal and Daily goal switches (+ buffer and days off for the
+  // automatic goals). On with no amount typed = automatic; a typed amount
+  // replaces it until it is deleted; off = hidden.
   wireAutoGoal() {
     const toggle = document.getElementById('autoGoalToggle');
+    const dailyToggle = document.getElementById('dailyGoalToggle');
     const buffer = document.getElementById('autoGoalBuffer');
     const settings = Store.getSettings();
-    toggle.checked = !!settings.autoPayPeriodGoal;
+    toggle.checked = settings.payPeriodGoalOn !== false;
+    dailyToggle.checked = settings.dailyGoalOn !== false;
     buffer.value = String(settings.autoGoalBuffer || 0);
 
-    toggle.addEventListener('change', () => this.setAutoGoal(toggle.checked));
+    toggle.addEventListener('change', () => this.setPayPeriodOn(toggle.checked));
+    dailyToggle.addEventListener('change', () => this.setDailyOn(dailyToggle.checked));
     buffer.addEventListener('change', () => this.setAutoBuffer(buffer.value));
     const off = document.getElementById('plannedOffDays');
     off.value = this.plannedOffDays() || '';
@@ -228,22 +231,18 @@ const Settings = {
 
   // The setters below are shared by this page and the hub's quick settings
   // (Dashboard), so both always change the same saved values.
-  setAutoGoal(on) {
-    const patch = { autoPayPeriodGoal: !!on };
-    if (on) {
-      // Make sure one of the two goal slots is a Pay period goal.
-      const goals = [...(Store.getSettings().goals || [{ type: '', amount: 0 }, { type: '', amount: 0 }])];
-      if (!goals.some(g => g.type === 'payPeriod')) {
-        const empty = goals.findIndex(g => !g.type);
-        if (empty !== -1) {
-          goals[empty] = { type: 'payPeriod', amount: 0 };
-          patch.goals = goals;
-        }
-      }
-    }
-    Store.updateSettings(patch);
+  setPayPeriodOn(on) {
+    Store.updateSettings({ payPeriodGoalOn: !!on });
     this.syncGoalControls();
     Calendar.render();
+    ManualEntry.renderDateStrip();
+  },
+
+  setDailyOn(on) {
+    Store.updateSettings({ dailyGoalOn: !!on });
+    this.syncGoalControls();
+    Calendar.render();
+    ManualEntry.renderDateStrip();
   },
 
   setAutoBuffer(value) {
@@ -266,6 +265,35 @@ const Settings = {
     ManualEntry.renderDateStrip();
   },
 
+  // The amount of the goal of this type ('year' or 'payPeriod'), 0 if none is set.
+  goalAmount(type) {
+    const g = (Store.getSettings().goals || []).find(x => x.type === type);
+    return g ? Number(g.amount) || 0 : 0;
+  },
+
+  // Whether a goal of this type can be set: it already has a slot, or one is free.
+  canSetGoal(type) {
+    const goals = Store.getSettings().goals || [];
+    return goals.some(g => g.type === type) || goals.length < 2 || goals.some(g => !g.type);
+  },
+
+  // Sets the goal of this type (from the hub's quick settings), taking the first
+  // free goal slot if it has none yet; an empty amount frees the slot again.
+  // Returns false when both slots are used by other goals.
+  setGoalAmount(type, value) {
+    const amount = Math.max(0, Math.round((parseFloat(value) || 0) * 100) / 100);
+    const goals = [0, 1].map(i => ({ type: '', amount: 0, ...((Store.getSettings().goals || [])[i] || {}) }));
+    let idx = goals.findIndex(g => g.type === type);
+    if (idx < 0) idx = goals.findIndex(g => !g.type);
+    if (idx < 0) return false;
+    goals[idx] = amount > 0 ? { type, amount } : { type: '', amount: 0 };
+    Store.updateSettings({ goals });
+    this.syncGoalControls();
+    Calendar.render();
+    ManualEntry.renderDateStrip();
+    return true;
+  },
+
   setDailyGoal(value) {
     Store.updateSettings({ dailyGoal: Math.max(0, parseFloat(value) || 0) });
     this.syncGoalControls();
@@ -279,7 +307,9 @@ const Settings = {
     const settings = Store.getSettings();
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
     const toggle = document.getElementById('autoGoalToggle');
-    if (toggle) toggle.checked = !!settings.autoPayPeriodGoal;
+    if (toggle) toggle.checked = settings.payPeriodGoalOn !== false;
+    const dailyToggle = document.getElementById('dailyGoalToggle');
+    if (dailyToggle) dailyToggle.checked = settings.dailyGoalOn !== false;
     set('autoGoalBuffer', String(settings.autoGoalBuffer || 0));
     set('plannedOffDays', this.plannedOffDays() || '');
     const daily = Number(settings.dailyGoal) || 0;
@@ -294,19 +324,18 @@ const Settings = {
 
   refreshAutoGoalUI() {
     const settings = Store.getSettings();
-    const on = !!settings.autoPayPeriodGoal;
+    const mode = Dashboard.ppMode();
     const goals = settings.goals || [];
-    const hasYear = goals.some(g => g.type === 'year' && g.amount > 0);
-    const hasPeriodSlot = goals.some(g => g.type === 'payPeriod');
-    document.getElementById('autoGoalOptions').style.display = on ? '' : 'none';
+    document.getElementById('autoGoalOptions').style.display = Dashboard.autoInUse() ? '' : 'none';
 
-    // The typed amount is ignored while auto is on, so grey it out.
+    // A Pay period slot left blank means "automatic" while its switch is on.
     [1, 2].forEach(n => {
       const isPeriod = (goals[n - 1] || {}).type === 'payPeriod';
       const input = document.getElementById(`goal${n}Amount`);
-      input.disabled = on && isPeriod && hasYear;
-      input.placeholder = input.disabled ? 'Auto' : '';
+      input.placeholder = isPeriod && mode !== 'off' ? 'Auto' : '';
     });
+    const daily = document.getElementById('dailyGoal');
+    if (daily) daily.disabled = settings.dailyGoalOn === false;
 
     document.getElementById('autoGoalNote').textContent = this.autoGoalNoteText();
   },
@@ -314,23 +343,19 @@ const Settings = {
   // The line under the automatic-goal switch ('' while it's off). Also used by
   // the hub's quick settings.
   autoGoalNoteText() {
+    if (!Dashboard.autoInUse()) return '';
     const settings = Store.getSettings();
-    if (!settings.autoPayPeriodGoal) return '';
-    const goals = settings.goals || [];
-    const hasYear = goals.some(g => g.type === 'year' && g.amount > 0);
-    const hasPeriodSlot = goals.some(g => g.type === 'payPeriod');
-    if (!hasYear) return 'Set a Year goal in Settings first \u2014 the pay period goal is worked out from it.';
-    if (!hasPeriodSlot) return 'Both goal slots are in use. Change one of them to Pay period to show this goal.';
-    {
-      const info = Dashboard.autoPayPeriodInfo();
-      const amount = info ? info.amount : null;
-      const capped = info && amount > 0 && info.buffer === 0 && (Number(settings.autoGoalBuffer) || 0) > 0;
-      return amount === 0
-        ? 'Nothing needed this pay period \u2014 your Year goal is already covered.'
-        : `This pay period's goal: ${fmtMoney(amount)}.` +
-          (info && info.offDays ? ` Counts ${info.offDays} expected ${info.offDays === 1 ? 'day' : 'days'} off still to come.` : '') +
-          (capped ? ' (No buffer: this is exactly what finishes your Year goal.)' : '');
-    }
+    const hasYear = (settings.goals || []).some(g => g.type === 'year' && g.amount > 0);
+    if (!hasYear) return 'Set a Year goal first \u2014 the automatic goals are worked out from it.';
+    if (Dashboard.ppMode() !== 'auto') return '';
+    const info = Dashboard.autoPayPeriodInfo();
+    const amount = info ? info.amount : null;
+    const capped = info && amount > 0 && info.buffer === 0 && (Number(settings.autoGoalBuffer) || 0) > 0;
+    return amount === 0
+      ? 'Nothing needed this pay period \u2014 your Year goal is already covered.'
+      : `This pay period's goal: ${fmtMoney(amount)}.` +
+        (info && info.offDays ? ` Counts ${info.offDays} expected ${info.offDays === 1 ? 'day' : 'days'} off still to come.` : '') +
+        (capped ? ' (No buffer: this is exactly what finishes your Year goal.)' : '');
   },
 
   // Goal slots are a fixed 2-element array (Settings > Goals); slotNum is 1 or 2.

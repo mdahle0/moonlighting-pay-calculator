@@ -98,6 +98,29 @@ const Dashboard = {
     return info ? info.amount : null;
   },
 
+  // The Pay period goal's state (Settings > Goals): 'off' hides it, 'manual' is a
+  // typed amount (it replaces the automatic one until deleted), 'auto' is the
+  // automatic goal worked out from the Year goal.
+  ppMode() {
+    const s = Store.getSettings();
+    if (s.payPeriodGoalOn === false) return 'off';
+    const slot = (s.goals || []).find(g => g.type === 'payPeriod');
+    return slot && Number(slot.amount) > 0 ? 'manual' : 'auto';
+  },
+
+  dailyOn() {
+    return Store.getSettings().dailyGoalOn !== false;
+  },
+
+  // Is an automatic target in use (so the buffer and days-off settings matter)?
+  // The automatic pay period goal, or the automatic daily target when the pay
+  // period goal is off.
+  autoInUse() {
+    const mode = this.ppMode();
+    if (mode === 'auto') return true;
+    return mode === 'off' && this.dailyOn() && !(Number(Store.getSettings().dailyGoal) > 0);
+  },
+
   // { amount, buffer } where buffer is the percentage actually added on top of
   // the plain share (0 when the cap removed it), or null / amount 0 as above.
   // Every working day (Mon-Fri, not on vacation or a federal holiday) carries
@@ -228,17 +251,21 @@ const Dashboard = {
     const ytdTotal = this.computeYTD();
 
     const goalTotals = { periodTotal, mtdTotal, ytdTotal };
-    const goalResults = (settings.goals || [])
-      .filter(g => g.type)
+    // The Pay period goal follows its switch: hidden when off, the automatic goal
+    // (even without a goal slot) when on with no amount typed, else the typed one.
+    const ppMode = this.ppMode();
+    let slots = (settings.goals || []).filter(g => g.type);
+    if (ppMode === 'off') slots = slots.filter(g => g.type !== 'payPeriod');
+    else if (ppMode === 'auto' && !slots.some(g => g.type === 'payPeriod')) slots = [...slots, { type: 'payPeriod', amount: 0 }];
+    const goalResults = slots
       .map(g => {
-        if (g.type === 'payPeriod' && settings.autoPayPeriodGoal) {
+        if (g.type === 'payPeriod' && ppMode === 'auto') {
           const info = this.autoPayPeriodInfo();
-          if (info && info.amount === 0) return null; // Year goal reached (or period off): nothing to track
-          if (info) {
-            return { ...this.computeGoalResult({ ...g, amount: info.amount }, goalTotals),
-                     auto: true, buffer: info.buffer };
-          }
-          // No Year goal to derive from: fall back to the typed-in amount.
+          // No Year goal to work it out from, or it is already reached (or the
+          // period is all time off): nothing to track.
+          if (!info || info.amount === 0) return null;
+          return { ...this.computeGoalResult({ ...g, amount: info.amount }, goalTotals),
+                   auto: true, buffer: info.buffer };
         }
         return this.computeGoalResult(g, goalTotals);
       })
@@ -259,10 +286,14 @@ const Dashboard = {
   // instead. null when there's no pay period goal, the goal is already met, or
   // no workday is left. `pp` is the pay period goal's result from goalResults.
   dailyTarget(pp) {
+    if (!this.dailyOn()) return null; // the Daily goal switch is off
     // Settings > Goals > Daily goal replaces the automatic share when set.
     const manual = Number(Store.getSettings().dailyGoal) || 0;
     const hasGoal = !!pp && pp.amount > 0;
-    if (!hasGoal && !manual) return null;
+    // With the Pay period goal off there is no goal to take a share of, so the
+    // automatic daily target comes straight from the Year goal (steadyDailyRate).
+    const fromYear = !manual && this.ppMode() === 'off';
+    if (!hasGoal && !manual && !fromYear) return null;
     const todayStr = todayISO();
     const bounds = currentPeriodBounds();
     const earned = Store.totalForDate(todayStr);
@@ -272,11 +303,12 @@ const Dashboard = {
 
     // With the automatic goal on, the target is one steady daily rate (see
     // steadyDailyRate) rather than what's left of this period's goal.
-    const auto = !manual && !!pp && !!pp.auto;
+    const auto = !manual && (fromYear || (!!pp && !!pp.auto));
+    const rateFor = fromYear ? { buffer: Number(Store.getSettings().autoGoalBuffer) || 0 } : pp;
     if (todayCounts && !finished) {
       let target = manual;
       if (!manual && auto) {
-        target = this.steadyDailyRate(pp, earned, true);
+        target = this.steadyDailyRate(rateFor, earned, true);
         if (target == null) return null;
       } else if (!manual) {
         const startLeft = pp.amount - (pp.current - earned);
@@ -292,7 +324,7 @@ const Dashboard = {
     }
     if (manual) return { mode: 'next', target: manual, status: base };
     if (auto) {
-      const rate = this.steadyDailyRate(pp, 0, false);
+      const rate = this.steadyDailyRate(rateFor, 0, false);
       return rate == null ? null : { mode: 'next', target: rate, status: base };
     }
     const left = pp.amount - pp.current;
@@ -474,47 +506,67 @@ const Dashboard = {
     const d = parseISO(yb.start);
     const minDate = isoDate(new Date(d.getFullYear(), d.getMonth() + 1, d.getDate()));
     if (today < minDate) return null;
-    const total = availableDays(yb.start, yb.end, false);
+    // Your average per working day so far (weekdays that are not vacation or
+    // federal holidays, finished days only), carried over the working days still
+    // to come, less the days off you expect but have not logged as vacation.
     const done = this.lastFinishedDay();
-    const elapsed = availableDays(yb.start, done < yb.end ? done : yb.end, false);
-    if (!total || !elapsed) return null;
+    const elapsed = availableDays(yb.start, done < yb.end ? done : yb.end, true);
+    if (!elapsed) return null;
+    const rawLeft = done < yb.end ? availableDays(dayAfter(done), yb.end, true) : 0;
+    const offDays = Math.min(Settings.plannedOffDays(), rawLeft);
+    const remaining = rawLeft - offDays;
     const ytd = this.computeYTD();
-    // Average over finished days only, so a half-logged today doesn't drag it down.
-    const perDay = Math.max(0, ytd - this.earnedAfterFinished(true)) / elapsed;
-    return { projected: perDay * total, ytd, perDay, total, elapsed };
+    // Finished days only, so a half-logged today doesn't drag the average down.
+    const earned = Math.max(0, ytd - this.earnedAfterFinished(true));
+    const perDay = earned / elapsed;
+    return { projected: earned + perDay * remaining, ytd, perDay, total: elapsed + remaining, elapsed, remaining, offDays };
   },
 
   // Quick goal settings: the corner button opens a small panel under the goal
   // bars with the settings you tweak most. They go through the same setters as
-  // Settings > Goals (Settings.setAutoGoal etc.), so the two always agree.
+  // Settings > Goals (Settings.setPayPeriodOn etc.), so the two always agree.
   wireQuickSettings(el) {
     const on = (sel, evt, fn) => { const n = el.querySelector(sel); if (n) n.addEventListener(evt, fn); };
     on('.dash-goals-btn', 'click', () => { this.quickOpen = !this.quickOpen; this.render(); });
     on('.dash-quick-all', 'click', () => { this.quickOpen = false; this.render(); this.openGoalSettings(); });
-    on('.dq-auto', 'change', e => Settings.setAutoGoal(e.target.checked));
+    on('.dq-pp-on', 'change', e => Settings.setPayPeriodOn(e.target.checked));
+    on('.dq-daily-on', 'change', e => Settings.setDailyOn(e.target.checked));
     on('.dq-buffer', 'change', e => Settings.setAutoBuffer(e.target.value));
     on('.dq-off', 'change', e => Settings.setPlannedOffDays(e.target.value));
     on('.dq-daily', 'change', e => Settings.setDailyGoal(e.target.value));
+    on('.dq-year', 'change', e => Settings.setGoalAmount('year', e.target.value));
+    on('.dq-pp', 'change', e => Settings.setGoalAmount('payPeriod', e.target.value));
   },
 
   quickSettingsHtml() {
     const s = Store.getSettings();
-    const auto = !!s.autoPayPeriodGoal;
+    const ppOn = this.ppMode() !== 'off';
+    const dailyOn = this.dailyOn();
     const daily = Number(s.dailyGoal) || 0;
     const note = Settings.autoGoalNoteText();
+    const money = n => (n > 0 ? String(n) : '');
+    const field = (cls, label, value, type, placeholder, sub) => {
+      const ok = !type || Settings.canSetGoal(type);
+      return `<label class="dash-quick-row${sub ? ' dash-quick-sub' : ''}"${ok ? '' : ' title="Both goal slots are in use. Change one in Settings."'}><span>${label}</span>
+          <input type="number" class="${cls}" step="1" min="0" inputmode="decimal" placeholder="${ok ? placeholder : 'No slot'}" value="${money(value)}"${ok ? '' : ' disabled'} /></label>`;
+    };
+    const toggle = (cls, label, on, title) => `
+        <label class="dash-quick-row"${title ? ` title="${title}"` : ''}><span>${label}</span>
+          <span class="toggle-switch"><input type="checkbox" class="${cls}"${on ? ' checked' : ''} /><span class="toggle-slider"></span></span></label>`;
     const buffers = [0, 5, 10, 15, 20, 25].map(b =>
       `<option value="${b}"${(Number(s.autoGoalBuffer) || 0) === b ? ' selected' : ''}>${b ? '+' + b + '%' : 'None'}</option>`).join('');
     return `
       <div class="dash-quick">
         <div class="dash-quick-head"><span>Goal settings</span><button type="button" class="link-btn dash-quick-all">All settings \u203A</button></div>
-        <label class="dash-quick-row"><span>Automatic pay period goal</span>
-          <span class="toggle-switch"><input type="checkbox" class="dq-auto"${auto ? ' checked' : ''} /><span class="toggle-slider"></span></span></label>
-        ${auto ? `
+        ${field('dq-year', 'Annual goal ($)', Settings.goalAmount('year'), 'year', 'Not set')}
+        ${toggle('dq-pp-on', 'Pay period goal', ppOn, 'On: automatic unless you type an amount. Off: hidden.')}
+        ${ppOn ? field('dq-pp', 'Amount ($)', Settings.goalAmount('payPeriod'), 'payPeriod', 'Auto', true) : ''}
+        ${toggle('dq-daily-on', 'Daily goal', dailyOn, 'On: automatic unless you type an amount. Off: hidden.')}
+        ${dailyOn ? field('dq-daily', 'Amount ($)', daily, '', 'Auto', true) : ''}
+        ${this.autoInUse() ? `
         <label class="dash-quick-row"><span>Buffer on top</span><select class="dq-buffer">${buffers}</select></label>
-        <label class="dash-quick-row" title="Days off you expect to take this year that are not logged as vacation yet"><span>Days off not logged</span>
+        <label class="dash-quick-row" title="Working days off you expect to take this year that are not logged as vacation yet"><span>Days off not logged</span>
           <input type="number" class="dq-off" step="1" min="0" max="366" inputmode="numeric" placeholder="0" value="${Settings.plannedOffDays() || ''}" /></label>` : ''}
-        <label class="dash-quick-row"><span>Daily goal ($)</span>
-          <input type="number" class="dq-daily" step="1" min="0" inputmode="decimal" placeholder="Auto" value="${daily > 0 ? daily : ''}" /></label>
         ${note ? `<p class="muted dash-quick-note">${note}</p>` : ''}
       </div>`;
   },
@@ -531,7 +583,7 @@ const Dashboard = {
     // over and the total is final (just waiting for payday).
     const paydayAmt = data.isPeriodOver
       ? `${fmtMoney(data.paydayPeriodTotal)}<span class="dash-done" title="Pay period over: this total is final">\u2713</span>`
-      : `${fmtMoney(data.paydayPeriodTotal)}\u2026`;
+      : `${fmtMoney(data.paydayPeriodTotal)}<span class="dash-counting" title="Pay period still in progress: this total is still adding up">\u2026</span>`;
 
     const goalRows = data.goalResults.map(g => `
       <div class="goal-bar-row">
