@@ -456,13 +456,17 @@ const Dashboard = {
     const remaining = availableDays(done < bounds.start ? bounds.start : dayAfter(done), bounds.end, weekdaysOnly);
 
     // Too early to judge: not enough days of data yet (the first month of the
-    // year; the first two finished workdays of a pay period or month). Shown in
-    // blue instead of a pace color.
+    // year; the first two days of a pay period; the first two finished workdays
+    // of a month). Shown in blue instead of a pace color. A pay period is only
+    // "early" for its first two calendar days (Sunday and Monday), and never
+    // without at least one finished workday to measure against.
     const yearStartPlusMonth = isYear ? (() => {
       const d = parseISO(bounds.start);
       return isoDate(new Date(d.getFullYear(), d.getMonth() + 1, d.getDate()));
     })() : null;
-    const tooEarly = isYear ? todayStr < yearStartPlusMonth : elapsed < 2;
+    const tooEarly = isYear ? todayStr < yearStartPlusMonth
+      : type === 'payPeriod' ? (todayStr < dayAfter(dayAfter(bounds.start)) || elapsed < 1)
+      : elapsed < 2;
 
     const left = goalAmount - current;
     if (tooEarly) return { status: 'early', text: 'Too early to tell' };

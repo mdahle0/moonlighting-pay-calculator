@@ -8,6 +8,16 @@
 // opens the latest release any time.
 const RELEASES = [
   {
+    id: '2026-12-period-stats',
+    title: "What's new",
+    items: [
+      '<b>Pay periods card on Stats:</b> it now shows your best pay period of all time next to the best one this year, along with your average and lowest period for the year.',
+      '<b>Pay history editing:</b> tapping an amount box selects every digit, so you can type right over it. The commas come back when you finish.',
+      'The Pay period goal bar says \u201CToo early to tell\u201D only for the first two days of a pay period, then shows how far ahead or behind you are.'
+    ],
+    action: { label: 'Open Stats', tab: 'stats' }
+  },
+  {
     id: '2026-12-goal-switches',
     title: "What's new",
     items: [

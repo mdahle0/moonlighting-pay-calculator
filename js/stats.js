@@ -155,14 +155,29 @@ const Stats = {
       if (p.start < yb.start || p.end > yb.end || p.start < from) continue;
       rows.push({ ...p, total: Store.entriesInRange(p.start, p.end).reduce((s, e) => s + e.amount, 0) });
     }
-    if (!rows.length) return this.card('Pay periods this year', '<p class="muted">Shows after your first full pay period of the year.</p>');
+    // Best completed pay period across every year you have logged.
+    const byPeriod = {};
+    Store.data.entries.forEach(e => {
+      const b = currentPeriodBounds(e.date);
+      if (b.end >= todayStr) return;
+      byPeriod[b.start] = (byPeriod[b.start] || 0) + e.amount;
+    });
+    const bestEver = Object.keys(byPeriod).reduce((a, k) =>
+      (!a || byPeriod[k] > a.total ? { start: k, end: currentPeriodBounds(k).end, total: byPeriod[k] } : a), null);
+    const endWithYear = iso => parseISO(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    const span = (r, yr) => `${fmtDateHuman(r.start)} \u2013 ${yr ? endWithYear(r.end) : fmtDateHuman(r.end)}`;
+    const everRow = bestEver ? this.row(`Best period, all time (${span(bestEver, true)})`, fmtMoney(bestEver.total)) : '';
+    if (!rows.length) {
+      return this.card('Pay periods this year',
+        '<p class="muted">Shows after your first full pay period of the year.</p>' + everRow);
+    }
     const avg = rows.reduce((s, r) => s + r.total, 0) / rows.length;
     const best = rows.reduce((a, b) => (b.total > a.total ? b : a));
     const worst = rows.reduce((a, b) => (b.total < a.total ? b : a));
-    const span = r => `${fmtDateHuman(r.start)} – ${fmtDateHuman(r.end)}`;
     return this.card('Pay periods this year',
       this.row('Average per period', fmtMoney(avg)) +
-      this.row(`Best period (${span(best)})`, fmtMoney(best.total)) +
+      this.row(`Best period this year (${span(best)})`, fmtMoney(best.total)) +
+      everRow +
       this.row(`Lowest period (${span(worst)})`, fmtMoney(worst.total)),
       `Across ${rows.length} completed ${rows.length === 1 ? 'pay period' : 'pay periods'} logged in the app.`);
   },
