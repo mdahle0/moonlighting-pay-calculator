@@ -9,6 +9,28 @@
 // so it can legitimately differ from the sum of this list.
 const Paychecks = {
   editing: false,
+
+  // 1,234.56 style (no $), used in the edit boxes.
+  fmtNum(n) {
+    return Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  },
+  // Reads what was typed, with or without commas or a $; NaN when it's blank.
+  parseNum(text) {
+    return parseFloat(String(text).replace(/[^0-9.]/g, ''));
+  },
+  // Tapping a box selects every digit so you can type over it; the commas come
+  // back once you leave the box.
+  wireMoneyInput(input) {
+    input.addEventListener('focus', () => {
+      const n = this.parseNum(input.value);
+      if (!Number.isNaN(n)) input.value = String(Math.round(n * 100) / 100);
+      setTimeout(() => { try { input.setSelectionRange(0, input.value.length); } catch (e) { input.select(); } }, 0);
+    });
+    input.addEventListener('blur', () => {
+      const n = this.parseNum(input.value);
+      input.value = Number.isNaN(n) ? '' : this.fmtNum(n);
+    });
+  },
   // Year (its first day) picked in the year box; blank = this year.
   year: '',
 
@@ -108,8 +130,8 @@ const Paychecks = {
         </div>
         <div class="paycheck-edit">
           <span class="paycheck-dollar">$</span>
-          <input type="number" id="finalYearTotal" class="paycheck-input money" step="0.01" min="0" inputmode="decimal"
-                 value="${stub > 0 ? stub.toFixed(2) : ''}" placeholder="${total.toFixed(2)}" aria-label="Final year total from your last pay stub" />
+          <input type="text" id="finalYearTotal" class="paycheck-input money" inputmode="decimal" autocomplete="off"
+                 value="${stub > 0 ? this.fmtNum(stub) : ''}" placeholder="${this.fmtNum(total)}" aria-label="Final year total from your last pay stub" />
         </div>
       </div>` : '';
     list.innerHTML = finalRow + rows.map(r => `
@@ -121,17 +143,20 @@ const Paychecks = {
         ${this.editing ? `
           <div class="paycheck-edit">
             <span class="paycheck-dollar">$</span>
-            <input type="number" class="paycheck-input money" step="0.01" min="0" inputmode="decimal"
-                   value="${r.gross.toFixed(2)}" aria-label="Gross for the paycheck on ${fmtDateHuman(r.payday)}" />
+            <input type="text" class="paycheck-input money" inputmode="decimal" autocomplete="off"
+                   value="${this.fmtNum(r.gross)}" aria-label="Gross for the paycheck on ${fmtDateHuman(r.payday)}" />
             <button type="button" class="link-btn paycheck-reset" ${r.actual != null ? '' : 'hidden'}>Reset</button>
           </div>` : `<div class="paycheck-amt money">${fmtMoney(r.gross)}</div>`}
       </div>`).join('') || `<p class="muted">No pay periods ${sel === years[0] ? 'yet this year' : 'logged for this year'}.</p>`;
 
     const finalInput = document.getElementById('finalYearTotal');
-    if (finalInput) finalInput.addEventListener('change', () => {
-      Store.updateSettings({ previousYearTotal: Math.round(Math.max(0, parseFloat(finalInput.value) || 0) * 100) / 100 });
-      Calendar.render();
-    });
+    if (finalInput) {
+      this.wireMoneyInput(finalInput);
+      finalInput.addEventListener('change', () => {
+        Store.updateSettings({ previousYearTotal: Math.round(Math.max(0, this.parseNum(finalInput.value) || 0) * 100) / 100 });
+        Calendar.render();
+      });
+    }
     list.querySelectorAll('.paycheck-row:not(.paycheck-final)').forEach(row => {
       const input = row.querySelector('.paycheck-input');
       if (!input) return;
@@ -142,8 +167,9 @@ const Paychecks = {
         Store.updateSettings({ paycheckActuals: next });
         this.render();
       };
+      this.wireMoneyInput(input);
       input.addEventListener('change', () => {
-        const entered = parseFloat(input.value);
+        const entered = this.parseNum(input.value);
         const computed = Number(row.dataset.computed);
         if (Number.isNaN(entered) || Math.abs(entered - computed) < 0.005) save(null);
         else save(Math.round(entered * 100) / 100);
