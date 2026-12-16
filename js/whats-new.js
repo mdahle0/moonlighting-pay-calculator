@@ -8,6 +8,17 @@
 // opens the latest release any time.
 const RELEASES = [
   {
+    id: '2026-12-goal-switches',
+    title: "What's new",
+    items: [
+      '<b>Goal switches:</b> in the hub\u2019s goal settings (the sliders button) and under Settings \u2192 Goals, the pay period goal and the daily goal each have an on/off switch. With a goal on, leave its amount blank for an automatic target, or type your own amount to replace it until you delete it. A goal switched off is hidden. The hub panel also has a box for your annual goal.',
+      '<b>Stats:</b> Days worked now shows your largest day of all time, and the Yearly goal tracker shows a predicted annual total.',
+      '<b>Predicted annual total</b> keeps your average per working day so far, and leaves out weekends, vacation, holidays and the working days off you have set to come. The Calendar\u2019s Year outlook uses the same figure.',
+      'The \u201C\u2026\u201D after the next paycheck total at the top of the hub is now white, like the check that follows it.'
+    ],
+    action: { label: 'Open Stats', tab: 'stats' }
+  },
+  {
     id: '2026-12-stats-years',
     title: "What's new",
     items: [

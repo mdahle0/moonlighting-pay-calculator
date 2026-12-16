@@ -228,8 +228,8 @@
             </label>
           </div>
           <div class="settings-row auto-goal-row">
-            <span>Set pay period goal automatically</span>
-            <label class="toggle-switch" title="Each pay period's goal becomes what you need to stay on pace for your Year goal, spread evenly over your working days (weekdays that are not vacation or holidays)">
+            <span>Pay period goal</span>
+            <label class="toggle-switch" title="On: leave the Pay period amount above blank for an automatic goal (what you need to stay on pace for your Year goal, spread evenly over your working days), or type your own. Off: hidden.">
               <input type="checkbox" id="autoGoalToggle" />
               <span class="toggle-slider"></span>
             </label>
@@ -250,8 +250,15 @@
             </label>
           </div>
           <p class="muted" id="autoGoalNote"></p>
+          <div class="settings-row auto-goal-row">
+            <span>Daily goal</span>
+            <label class="toggle-switch" title="On: automatic unless you type an amount below. Off: hidden.">
+              <input type="checkbox" id="dailyGoalToggle" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
           <div class="form-row">
-          <label class="stacked-label">Daily goal (blank = auto)
+          <label class="stacked-label">Daily goal amount (blank = auto)
             <input type="number" id="dailyGoal" step="1" min="0" placeholder="Automatic" />
           </label>
           <label class="stacked-label">Day counts as done at

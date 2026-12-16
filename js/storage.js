@@ -21,7 +21,7 @@ function defaultData() {
       { id: 'tennessee-valley', name: 'Tennessee Valley (Nashville)', rateGroupId: 'other' }
     ],
     entries: [],
-    schemaVersion: 7,
+    schemaVersion: 8,
     examLabels: {
       'LDCT': 'Low-dose CT',
       'CT Runoff': 'CT runoff (vascular)',
@@ -60,8 +60,13 @@ function defaultData() {
       skipHolidays: true,
       // Settings > Goals: when on, the Pay period goal is computed from the Year
       // goal (what each period must earn to stay on pace), plus this % buffer.
-      autoPayPeriodGoal: false,
+      autoPayPeriodGoal: false, // no longer read (schema v8): see payPeriodGoalOn
       autoGoalBuffer: 0,
+      // Settings > Goals: switches for the Pay period goal and the Daily goal.
+      // On with no amount typed = an automatic target; a typed amount replaces
+      // it until it is deleted; off = hidden entirely.
+      payPeriodGoalOn: true,
+      dailyGoalOn: true,
       // Settings > Goals (auto goal): days off still expected this year that
       // are NOT logged as vacation (logged vacation counts on its own). { days, year } where year is the year's first
       // day, so it stops applying once that year is over.
@@ -287,6 +292,23 @@ const Store = {
         if (e.examType === oldName) e.examType = newName;
       }
       this.data.schemaVersion = 7;
+    }
+    // One-time migration (schema v8): the "automatic pay period goal" switch
+    // becomes a Pay period goal switch (auto when its amount is blank) plus a
+    // Daily goal switch. Keep each account showing what it showed before: a
+    // goal that was on stays on, one that wasn't stays off.
+    if (priorSchemaVersion < 8) {
+      const st = this.data.settings;
+      const slot = (st.goals || []).find(g => g && g.type === 'payPeriod');
+      const typed = !!slot && Number(slot.amount) > 0;
+      if (st.autoPayPeriodGoal) {
+        if (slot) slot.amount = 0; // the typed amount was ignored while auto was on
+        st.payPeriodGoalOn = true;
+      } else {
+        st.payPeriodGoalOn = typed;
+      }
+      st.dailyGoalOn = st.payPeriodGoalOn || Number(st.dailyGoal) > 0;
+      this.data.schemaVersion = 8;
     }
   },
 
