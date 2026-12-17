@@ -63,6 +63,7 @@ function startApp() {
       btn.classList.add('active');
       document.body.dataset.tab = btn.dataset.tab;
       document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+      Ask.refresh();
     });
   });
 
@@ -71,6 +72,7 @@ function startApp() {
   Paychecks.init();
   ManualEntry.init();
   Chat.init();
+  Ask.init();
   Settings.init();
   WhatsNew.init();
 }
