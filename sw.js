@@ -1,7 +1,7 @@
 // Bump CACHE_NAME on every release. It also acts as the release stamp: the page
 // notices sw.js changed (see main.js) and reloads itself when the app is
 // reopened, so nobody has to clear their cache to get an update.
-const CACHE_NAME = 'moonlighting-v87';
+const CACHE_NAME = 'moonlighting-v89';
 const NETWORK_TIMEOUT_MS = 4000;
 const PRECACHE_URLS = [
   './',
@@ -15,6 +15,7 @@ const PRECACHE_URLS = [
   './js/dashboard.js',
   './js/paychecks.js',
   './js/stats.js',
+  './js/ask.js',
   './js/celebrate.js',
   './js/whats-new.js',
   './js/manual-entry.js',

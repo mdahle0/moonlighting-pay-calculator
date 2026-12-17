@@ -818,3 +818,31 @@ h3.card-head { display: flex; justify-content: space-between; align-items: cente
 .preview-row { font-size: 12px; margin-top: 8px; }
 .preview-row .link-btn { font-size: 12px; padding: 4px 2px; }
 #yearCard { scroll-margin-top: 80px; }
+
+/* ---- Ask Claude (only exists once an API key is saved) ---- */
+.ask-bubble {
+  position: fixed; left: 10px; bottom: calc(var(--safe-bottom, 0px) + 12px); z-index: 15;
+  width: 36px; height: 36px; border-radius: 50%;
+  border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+  display: flex; align-items: center; justify-content: center; padding: 0;
+  opacity: 0.75; box-shadow: 0 2px 8px rgba(0,0,0,0.35); cursor: pointer;
+}
+.ask-bubble:hover, .ask-bubble:focus-visible { opacity: 1; color: var(--accent); }
+.ask-bubble[hidden] { display: none; }
+.ask-panel { display: flex; flex-direction: column; max-width: 520px; height: min(620px, 100%); max-height: 100%; overflow: hidden; padding: 14px; }
+.ask-head-actions { display: flex; align-items: center; gap: 10px; }
+.ask-log { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px 0 8px; }
+.ask-msg { max-width: 88%; padding: 8px 12px; border-radius: 14px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.ask-user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+.ask-assistant { align-self: flex-start; background: var(--accent-soft); color: var(--text); border-bottom-left-radius: 4px; }
+.ask-pending { color: var(--muted); font-style: italic; }
+.ask-error { align-self: stretch; max-width: 100%; background: transparent; border: 1px solid var(--danger); color: var(--danger); }
+.ask-empty { margin: 4px 0; font-size: 13px; }
+.ask-starter { text-align: left; background: var(--accent-soft); color: var(--accent); border: none; border-radius: 12px; padding: 9px 12px; font-size: 14px; cursor: pointer; }
+.ask-note { font-size: 11px; margin: 4px 0 8px; }
+.ask-form { display: flex; gap: 8px; align-items: flex-end; }
+.ask-form textarea { flex: 1; resize: none; max-height: 110px; font-size: 16px; padding: 9px 10px; }
+.ask-form .primary-btn { padding: 10px 16px; }
+.ask-key-label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.ask-key-actions { display: flex; align-items: center; gap: 14px; }
+.ask-key-status { font-size: 12px; margin-top: 8px; }

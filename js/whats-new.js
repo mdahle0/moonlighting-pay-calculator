@@ -8,6 +8,15 @@
 // opens the latest release any time.
 const RELEASES = [
   {
+    id: '2026-12-ask-claude',
+    title: "What's new",
+    items: [
+      '<b>Ask Claude (optional):</b> save an Anthropic API key under Settings \u2192 Ask Claude and a small chat bubble appears in the bottom-left corner of the Stats tab. Ask questions about your numbers and it keeps the conversation going. The key stays on this device, and your logged pay is sent to Anthropic only when you ask.',
+      'The Yearly goal tracker shows how many pay periods are completed out of the total, and its footnote is gone.'
+    ],
+    action: { label: 'Open Settings', tab: 'settings' }
+  },
+  {
     id: '2026-12-period-stats',
     title: "What's new",
     items: [

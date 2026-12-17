@@ -56,6 +56,14 @@ const Stats = {
     const goal = yearGoal.amount;
     const ytd = Dashboard.computeYTD();
     let body = this.row('Goal', fmtWhole(goal));
+    // Pay periods in the year: finished so far, out of all of them (a period
+    // that straddles the year's first or last day counts as one).
+    let ppDone = 0, ppTotal = 0;
+    for (let p = currentPeriodBounds(yb.start); p.start <= yb.end; p = currentPeriodBounds(dayAfter(p.end))) {
+      ppTotal++;
+      if (p.end < todayStr) ppDone++;
+    }
+    body += this.row('Pay periods completed', `${ppDone} of ${ppTotal}`);
     if (ytd >= goal) {
       // Goal hit: show when, and how far ahead of the year's pace that was.
       const hit = Dashboard.yearGoalHit(goal);
@@ -89,8 +97,7 @@ const Stats = {
     // Where the year ends up if you keep earning at your average so far.
     const proj = Dashboard.projectYear();
     body += this.row('Predicted annual total', proj ? fmtWhole(proj.projected) : 'After the first month');
-    const per = periodsLeft ? ` ${periodsLeft} pay ${periodsLeft === 1 ? 'period remains' : 'periods remain'}, counting the current one.` : '';
-    return this.card(CARD, body, 'Working days are weekdays that are not vacation or federal holidays, and count today until your end-of-day time (Settings). The predicted total keeps your average per working day so far, and leaves out weekends, vacation, holidays and the working days off you have set to come (Settings \u2192 Goals).' + per);
+    return this.card(CARD, body);
   },
 
   // That year's paychecks, oldest first, skipping the empty stretch before the
