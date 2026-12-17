@@ -161,7 +161,8 @@ const Ask = {
     while (msgs.length && msgs[0].role !== 'user') msgs = msgs.slice(1);
     const body = {
       model: this.MODEL,
-      max_tokens: 1200,
+      // Thinking tokens count against this, so leave room for them and the answer.
+      max_tokens: 8000,
       // Plain questions about your numbers don't need the deepest reasoning; medium keeps the answers careful and the cost down.
       output_config: { effort: 'medium' },
       system: [{ type: 'text', text: this.systemPrompt(), cache_control: { type: 'ephemeral' } }],
@@ -191,8 +192,12 @@ const Ask = {
     }
     const data = await resp.json();
     const out = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
-    if (!out) throw new Error('Claude sent back an empty answer. Try asking again.');
-    return out;
+    if (!out) {
+      if (data.stop_reason === 'max_tokens') throw new Error('Claude used up its room thinking and never got to the answer. Try asking in a simpler or narrower way.');
+      if (data.stop_reason === 'refusal') throw new Error('Claude declined to answer that one. Try rephrasing the question.');
+      throw new Error(`Claude sent back an empty answer${data.stop_reason ? ` (${data.stop_reason})` : ''}. Try asking again.`);
+    }
+    return data.stop_reason === 'max_tokens' ? out + '\n\n(The answer was cut off. Ask me to continue.)' : out;
   },
 
   // ---- What Claude is told ----
