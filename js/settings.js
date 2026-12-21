@@ -85,7 +85,7 @@ const Settings = {
 
     // Entering a new year-to-date figure (read off a paystub) guesses its
     // "as of" date: the last day of the most recent pay period that has
-    // already been paid (payday = the Friday after the period ends). It can
+    // already been paid (payday = the Friday after the period ends, or the Thursday when that Friday is a holiday). It can
     // still be changed by hand afterwards.
     const ytdAsOfNote = document.getElementById('ytdAsOfNote');
     ytdBaselineInput.addEventListener('change', () => {

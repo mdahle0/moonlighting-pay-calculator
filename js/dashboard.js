@@ -234,13 +234,13 @@ const Dashboard = {
     // the just-finished period, not the barely-started one. Show whichever
     // period the *next* payday actually pays for.
     const prev = currentPeriodBounds(dayBefore(current.start));
-    const prevPayday = nextFridayAfter(prev.end);
+    const prevPayday = paydayForPeriodEnd(prev.end);
     const inPaydayGap = prevPayday >= todayStr;
     const paydayPeriod = inPaydayGap ? prev : current;
     const paydayPeriodTotal = inPaydayGap
       ? Store.entriesInRange(paydayPeriod.start, paydayPeriod.end).reduce((s, e) => s + e.amount, 0)
       : periodTotal;
-    const payday = nextFridayAfter(paydayPeriod.end);
+    const payday = paydayForPeriodEnd(paydayPeriod.end);
     const isPeriodOver = paydayPeriod.end < todayStr;
     // Is the paycheck you're waiting on the year's last one?
     const finalPeriod = finalPeriodOfYear(paydayPeriod.start);

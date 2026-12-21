@@ -226,9 +226,10 @@ function startOfMonthISO() {
 // ---- The "year" for Year-to-date, year goals and the Pay history tab ----
 // Settings > Year: either the calendar year (Jan 1 - Dec 31) or a pay-period year
 // that follows the pay schedule. Pay is credited to the year it is *paid* in,
-// and payday is the Friday after a pay period ends — so the period ending
-// Sat 12/26/2026 (paid Fri 1/1/2027) counts as 2027 income, and 2026's last
-// period is the one ending 12/12 (paid 12/18). A pay-period year's first/last day
+// and payday is the Friday after a pay period ends (the Thursday before when
+// that Friday is a federal holiday) — so the period ending Sat 12/26/2026 is
+// paid Thu 12/31/2026 and is 2026's last period, while the next one (ending
+// 1/9/2027, paid 1/15) is 2027's first. A pay-period year's first/last day
 // can be typed in; whatever is left blank is predicted from the pay periods.
 // Dashboard.rolloverYear() advances a pay-period year automatically once it ends.
 
@@ -237,7 +238,7 @@ function startOfMonthISO() {
 // { year, start, end } — start is the first day of the first such period and
 // end is the last day of the last one.
 function payYearBounds(refISO) {
-  const paydayYear = (p) => parseISO(nextFridayAfter(p.end)).getFullYear();
+  const paydayYear = (p) => parseISO(paydayForPeriodEnd(p.end)).getFullYear();
   const cur = currentPeriodBounds(refISO || todayISO());
   const year = paydayYear(cur);
 
@@ -298,8 +299,8 @@ function yearBoundsBefore(b) {
 function lastPaidPeriod() {
   const todayStr = todayISO();
   let p = currentPeriodBounds(todayStr);
-  while (nextFridayAfter(p.end) > todayStr) p = currentPeriodBounds(dayBefore(p.start));
-  return { ...p, payday: nextFridayAfter(p.end) };
+  while (paydayForPeriodEnd(p.end) > todayStr) p = currentPeriodBounds(dayBefore(p.start));
+  return { ...p, payday: paydayForPeriodEnd(p.end) };
 }
 
 function startOfYearISO() {
@@ -311,6 +312,12 @@ function startOfYearISO() {
 // Settings > Vacation.
 function isHoliday(iso) {
   if (Store.getSettings().skipHolidays === false) return false;
+  return isFederalHoliday(iso);
+}
+
+// The calendar fact behind isHoliday, with no setting involved (payday moves
+// for these whether or not you skip them as working days).
+function isFederalHoliday(iso) {
   const y = Number(iso.slice(0, 4));
   // Next year's New Year's Day can be observed on this year's Dec 31.
   return !!federalHolidaysForYear(y)[iso] || !!federalHolidaysForYear(y + 1)[iso];
@@ -374,7 +381,7 @@ function finalPeriodOfYear(refISO) {
   const yb = yearBounds(refISO);
   let p = currentPeriodBounds(yb.end);
   if (p.end > yb.end) p = currentPeriodBounds(dayBefore(p.start));
-  const payday = nextFridayAfter(p.end);
+  const payday = paydayForPeriodEnd(p.end);
   return { ...p, payday, year: parseISO(payday).getFullYear() };
 }
 
@@ -462,7 +469,20 @@ function nextFridayAfter(dateISO) {
   return isoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + daysToAdd));
 }
 
-// Every pay period's payday (the Friday after its end) that falls within
+// The payday for the pay period ending endISO: the Friday after it ends, or the
+// day before when that Friday is a federal holiday (observed date), e.g. the
+// period ending Sat 12/26/2026 is paid Thu 12/31/2026, not Fri 1/1/2027.
+function paydayForPeriodEnd(endISO) {
+  let d = nextFridayAfter(endISO);
+  for (let i = 0; i < 7; i++) {
+    const dow = parseISO(d).getDay();
+    if (dow !== 0 && dow !== 6 && !isFederalHoliday(d)) break;
+    d = dayBefore(d);
+  }
+  return d;
+}
+
+// Every pay period's payday (see paydayForPeriodEnd) that falls within
 // [startISO, endISO] — works for any month, not just the current period,
 // by walking the same anchor/length cycle math as currentPeriodBounds().
 function paydaysInRange(startISO, endISO) {
@@ -477,7 +497,7 @@ function paydaysInRange(startISO, endISO) {
   while (true) {
     const periodStart = addCalendarDays(anchor, k * lengthDays);
     const periodEnd = addCalendarDays(periodStart, lengthDays - 1);
-    const payday = parseISO(nextFridayAfter(isoDate(periodEnd)));
+    const payday = parseISO(paydayForPeriodEnd(isoDate(periodEnd)));
     if (calendarDaysBetween(rangeEnd, payday) > 7) break;
     if (payday >= rangeStart && payday <= rangeEnd) {
       paydays.add(isoDate(payday));
