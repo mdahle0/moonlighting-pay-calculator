@@ -78,7 +78,9 @@ const Stats = {
         'Days ahead counts the working days (weekdays) between the day you hit the goal and the end of the year, leaving out vacation and federal holidays.' +
         (hit.approx ? ' Your Settings year-to-date figure already covered the goal, so the exact day is on or before that date.' : ''));
     }
-    const left = availableDays(dayAfter(Dashboard.lastFinishedDay()), yb.end, true);
+    // Working days left, less the days off you expect but haven't logged as vacation.
+    const rawLeft = availableDays(dayAfter(Dashboard.lastFinishedDay()), yb.end, true);
+    const left = rawLeft - Math.min(Settings.plannedOffDays(), rawLeft);
     const periodsLeft = (() => {
       let n = 0;
       for (let p = currentPeriodBounds(todayStr); p.start <= yb.end; p = currentPeriodBounds(dayAfter(p.end))) n++;
