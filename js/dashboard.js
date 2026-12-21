@@ -447,13 +447,22 @@ const Dashboard = {
     }
     const weekdaysOnly = !isYear;
 
-    const total = availableDays(bounds.start, bounds.end, weekdaysOnly);
+    let total = availableDays(bounds.start, bounds.end, weekdaysOnly);
     if (!total) return null;
 
     const done = this.lastFinishedDay();
     const elapsed = done < bounds.start ? 0
       : availableDays(bounds.start, done < bounds.end ? done : bounds.end, weekdaysOnly);
-    const remaining = availableDays(done < bounds.start ? bounds.start : dayAfter(done), bounds.end, weekdaysOnly);
+    const from = done < bounds.start ? bounds.start : dayAfter(done);
+    let remaining = availableDays(from, bounds.end, weekdaysOnly);
+    // The Year bar also leaves out the working days off you expect but haven't
+    // logged as vacation (Settings > Goals), the same way the automatic pay
+    // period goal and the predicted annual total do.
+    if (isYear) {
+      const off = Math.min(Settings.plannedOffDays(), availableDays(from, bounds.end, true));
+      total -= off;
+      remaining -= off;
+    }
 
     // Too early to judge: not enough days of data yet (the first month of the
     // year; the first two days of a pay period; the first two finished workdays
@@ -469,6 +478,7 @@ const Dashboard = {
       : elapsed < 2;
 
     const left = goalAmount - current;
+    if (total <= 0) return null;
     if (tooEarly) return { status: 'early', text: 'Too early to tell' };
 
     if (!remaining) {
