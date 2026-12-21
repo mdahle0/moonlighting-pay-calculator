@@ -78,7 +78,7 @@ const Paychecks = {
       if (p.end < yb.start || p.end > yb.end) continue;
       const computed = Store.entriesInRange(p.start, p.end).reduce((s, e) => s + e.amount, 0);
       const actual = actuals[p.start] != null ? Number(actuals[p.start]) : null;
-      rows.push({ ...p, payday: nextFridayAfter(p.end), computed, actual,
+      rows.push({ ...p, payday: paydayForPeriodEnd(p.end), computed, actual,
                   gross: actual != null ? actual : computed, inProgress: p.end >= todayStr });
     }
     return { rows: rows.reverse(), yb };

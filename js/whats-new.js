@@ -8,6 +8,14 @@
 // opens the latest release any time.
 const RELEASES = [
   {
+    id: '2026-12-payday-holiday',
+    title: "What's new",
+    items: [
+      '<b>Holiday paydays:</b> when a payday Friday is a federal holiday, the app now moves it to the Thursday before, the way your paychecks do. That makes 2026\u2019s last paycheck Thu Dec 31 (for the period ending Dec 26), and the app shifts every later payday the same way, such as Jun 17 and Dec 30 in 2027. The Calendar, the hub, Pay history and the year all follow it.'
+    ],
+    action: { label: 'Open Calendar', tab: 'calendar' }
+  },
+  {
     id: '2026-12-ask-claude',
     title: "What's new",
     items: [

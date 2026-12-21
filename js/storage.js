@@ -21,7 +21,7 @@ function defaultData() {
       { id: 'tennessee-valley', name: 'Tennessee Valley (Nashville)', rateGroupId: 'other' }
     ],
     entries: [],
-    schemaVersion: 8,
+    schemaVersion: 9,
     examLabels: {
       'LDCT': 'Low-dose CT',
       'CT Runoff': 'CT runoff (vascular)',
@@ -309,6 +309,22 @@ const Store = {
       }
       st.dailyGoalOn = st.payPeriodGoalOn || Number(st.dailyGoal) > 0;
       this.data.schemaVersion = 8;
+    }
+    // One-time repair (schema v9): the pay-period year used to end 12/12/2026,
+    // so the app rolled the year over on 12/13/2026 — folding 2026 into "last
+    // year" and starting a fresh baseline. But the period ending 12/26 is paid
+    // Thu 12/31 (1/1 is a holiday) and belongs to 2026, so that year runs to
+    // 12/26. Put the 2026 total back as the baseline (the real rollover happens
+    // on 12/27 and refills "last year" correctly). Only touches data in exactly
+    // the state that rollover left it in.
+    if (priorSchemaVersion < 9) {
+      const st = this.data.settings;
+      if (st.ytdBaselineDate === '2026-12-12' && !Number(st.ytdBaseline) && Number(st.previousYearTotal) > 0) {
+        st.ytdBaseline = st.previousYearTotal;
+        st.previousYearTotal = 0;
+        if (st.yearStart === '2026-12-13' && !st.yearEnd) st.yearStart = '';
+      }
+      this.data.schemaVersion = 9;
     }
   },
 
