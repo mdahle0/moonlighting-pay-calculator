@@ -8,6 +8,16 @@
 // opens the latest release any time.
 const RELEASES = [
   {
+    id: '2026-12-daily-pace',
+    title: "What's new",
+    items: [
+      '<b>Two daily amounts:</b> the daily bar now shows what your pay period goal needs today and what keeps your annual pace. Reach the smaller one for a green check, and the larger one to turn the bar gold.',
+      '<b>Half days:</b> open a day on the Calendar tab and tick \u201cHalf day\u201d. It counts as half a working day in your goals.',
+      '<b>Ahead or behind:</b> today now counts fairly. You show as ahead only once today\u2019s share is covered too, and you are never marked behind for a day you are still working.'
+    ],
+    action: { label: 'Open Calendar', tab: 'calendar' }
+  },
+  {
     id: '2026-12-payday-holiday',
     title: "What's new",
     items: [

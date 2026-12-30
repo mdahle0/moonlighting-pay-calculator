@@ -204,7 +204,7 @@ const Ask = {
   systemPrompt() {
     return [
       'You are a helpful assistant inside a personal pay-tracking app for a physician who moonlights and is paid per exam. You answer questions about THEIR numbers, which are below.',
-      'How the app works: exams are logged by day and site. Pay periods run Sunday to Saturday, every two weeks, and are paid on the Friday after the period ends (the Thursday before when that Friday is a federal holiday, e.g. Dec 31, 2026 instead of Jan 1, 2027). All amounts are gross dollars. The app’s "year" is a pay-period year: it is named for the year its paychecks are paid in. Vacation days and federal holidays are left out of goal pace.',
+      'How the app works: exams are logged by day and site. Pay periods run Sunday to Saturday, every two weeks, and are paid on the Friday after the period ends (the Thursday before when that Friday is a federal holiday, e.g. Dec 31, 2026 instead of Jan 1, 2027). All amounts are gross dollars. The app’s "year" is a pay-period year: it is named for the year its paychecks are paid in. Vacation days and federal holidays are left out of goal pace, and a half day off counts as half a working day.',
       'Rules: use only the data below and say so plainly when something isn’t in it. Do the arithmetic carefully and show the key numbers. Keep answers short and easy to read on a phone: a few sentences or a short list, with no tables and no headings. You can’t change anything in the app. Don’t give investment or tax advice beyond arithmetic on these figures.',
       '',
       'DATA (JSON):',
@@ -250,7 +250,7 @@ const Ask = {
       goals: (s.goals || []).filter(g => g.type && g.amount > 0).map(g => ({ type: g.type, amount: g.amount })),
       lastYearTotal: Number(s.previousYearTotal) || null,
       takeHomePercent: Number(s.takeHomePercent) || null,
-      vacations: (s.vacations || []).map(v => [v.start, v.end]),
+      vacations: (s.vacations || []).map(v => v.half ? [v.start, v.end, 'half day'] : [v.start, v.end]),
       dailyTotalsAsDateTotalExams: Object.keys(days).sort().map(d => [d, r2(days[d][0]), days[d][1]]),
       monthlyBySite: round(siteByMonth),
       monthlyByExamType: round(examByMonth),

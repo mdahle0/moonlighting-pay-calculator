@@ -287,54 +287,58 @@ const Dashboard = {
   // no workday is left. `pp` is the pay period goal's result from goalResults.
   dailyTarget(pp) {
     if (!this.dailyOn()) return null; // the Daily goal switch is off
-    // Settings > Goals > Daily goal replaces the automatic share when set.
+    // Settings > Goals > Daily goal replaces the automatic amounts when set.
     const manual = Number(Store.getSettings().dailyGoal) || 0;
     const hasGoal = !!pp && pp.amount > 0;
-    // With the Pay period goal off there is no goal to take a share of, so the
-    // automatic daily target comes straight from the Year goal (steadyDailyRate).
-    const fromYear = !manual && this.ppMode() === 'off';
-    if (!hasGoal && !manual && !fromYear) return null;
     const todayStr = todayISO();
     const bounds = currentPeriodBounds();
     const earned = Store.totalForDate(todayStr);
-    const base = hasGoal && pp.status && pp.status !== 'met' ? pp.status : 'early';
-    const todayCounts = availableDays(todayStr, todayStr, true) > 0;
-    const finished = this.lastFinishedDay() === todayStr;
+    const open = availableDays(todayStr, todayStr, true) > 0 && this.lastFinishedDay() !== todayStr;
+    // The day being targeted: today while it's still open, else the next
+    // workday. weight is 0.5 for a half day off.
+    let day = todayStr;
+    let weight = open ? availableDays(todayStr, todayStr, true) : 0;
+    for (let i = 0; !weight && i < 90; i++) {
+      day = dayAfter(day);
+      weight = availableDays(day, day, true);
+    }
 
-    // With the automatic goal on, the target is one steady daily rate (see
-    // steadyDailyRate) rather than what's left of this period's goal.
-    const auto = !manual && (fromYear || (!!pp && !!pp.auto));
-    const rateFor = fromYear ? { buffer: Number(Store.getSettings().autoGoalBuffer) || 0 } : pp;
-    if (todayCounts && !finished) {
-      let target = manual;
-      if (!manual && auto) {
-        target = this.steadyDailyRate(rateFor, earned, true);
-        if (target == null) return null;
-      } else if (!manual) {
-        const startLeft = pp.amount - (pp.current - earned);
-        if (startLeft <= 0) return null; // the goal was already met before today
-        target = startLeft / availableDays(todayStr, bounds.end, true);
+    // Two amounts can apply to that day. From the pay period goal (typed or
+    // automatic): what's left of it, split over this period's remaining working
+    // days. From the Year goal: the steady pace that keeps the year on track.
+    let periodAsk = null, yearAsk = null, periodMet = false;
+    if (!manual && weight) {
+      if (hasGoal && this.ppMode() !== 'off') {
+        const left = pp.amount - (pp.current - (open ? earned : 0));
+        const days = availableDays(open ? todayStr : dayAfter(todayStr), bounds.end, true);
+        periodMet = left <= 0;
+        if (left > 0 && days) periodAsk = left / days * weight;
       }
-      const hit = earned >= target - 0.005;
-      return {
-        mode: 'today', earned, target, hit,
-        pct: target > 0 ? Math.min(100, earned / target * 100) : 100,
-        status: hit ? 'met' : base
-      };
+      const buffer = Number(Store.getSettings().autoGoalBuffer) || 0;
+      const rate = this.steadyDailyRate({ buffer }, open ? earned : 0, open);
+      if (rate != null) yearAsk = rate * weight;
     }
-    if (manual) return { mode: 'next', target: manual, status: base };
-    if (auto) {
-      const rate = this.steadyDailyRate(rateFor, 0, false);
-      return rate == null ? null : { mode: 'next', target: rate, status: base };
-    }
-    const left = pp.amount - pp.current;
-    if (left <= 0) return null;
-    const days = availableDays(dayAfter(todayStr), bounds.end, true);
-    if (!days) return null;
-    return { mode: 'next', target: left / days, status: base };
+
+    // The smaller amount is the target (green check), the larger the stretch
+    // (gold star). Once the pay period goal is met only the stretch is left.
+    let target = null, stretch = null;
+    if (manual) target = manual * (weight || 1);
+    else if (periodAsk != null && yearAsk != null && Math.abs(periodAsk - yearAsk) >= 1) {
+      target = Math.min(periodAsk, yearAsk);
+      stretch = Math.max(periodAsk, yearAsk);
+    } else if (periodMet) stretch = yearAsk;
+    else target = periodAsk != null ? periodAsk : yearAsk;
+    if (target == null && stretch == null) return null;
+
+    const reached = amount => amount != null && earned >= amount - 0.005;
+    return {
+      mode: open ? 'today' : 'next', earned, target, stretch,
+      hit: open && reached(target), stretchHit: open && reached(stretch),
+      status: hasGoal && pp.status && pp.status !== 'met' ? pp.status : 'early'
+    };
   },
 
-  // The steady daily target behind the automatic pay period goal: what was left
+  // The daily target when the Pay period goal is off: what was left
   // of the Year goal at the start of today (or tomorrow, once today is done),
   // spread evenly over the working days still to come, plus the buffer. Every
   // working day gets the same figure; it only moves as you get ahead or behind,
@@ -491,18 +495,25 @@ const Dashboard = {
       return { status: 'red', text: `Short by ${fmtWhole(left)}` };
     }
 
-    // Ahead / behind: what you've earned against an even share of the goal for
-    // the days finished so far (today isn't charged until the end-of-day hour).
+    // Ahead / behind, against an even share of the goal. Today is still being
+    // worked until the end-of-day hour, so you're only behind if you're short on
+    // the finished days, and only ahead once you've also covered today's share;
+    // in between you're on pace. (Counting today's earnings but not today's
+    // share would overstate how far ahead you are.)
     // The color asks the matching question: what you need per remaining day
     // compared with the daily pace the goal calls for. Ahead is always green or
     // yellow, behind always orange or red, so the text and color agree.
     const planned = goalAmount / total;
     const expected = planned * elapsed;
-    const delta = current - expected;
+    const todayOpen = done < todayStr && todayStr >= bounds.start && todayStr <= bounds.end
+      && availableDays(todayStr, todayStr, weekdaysOnly) > 0;
+    const expectedToday = expected + (todayOpen ? planned * availableDays(todayStr, todayStr, weekdaysOnly) : 0);
+    const delta = current > expectedToday ? current - expectedToday
+      : current < expected ? current - expected : 0;
     const ratio = (left / remaining) / planned;
     const status = ratio <= 0.9 ? 'green' : ratio <= 1 ? 'yellow' : ratio <= 1.2 ? 'orange' : 'red';
 
-    const share = Math.abs(delta) / expected * 100;
+    const share = Math.abs(delta) / (delta > 0 ? expectedToday : expected) * 100;
     const pct = share < 1 ? share.toFixed(1) : Math.round(share);
     const text = Math.abs(delta) < 0.5 ? 'On pace'
       : delta > 0 ? `Ahead of pace by ${fmtWhole(delta)} (${pct}%)`

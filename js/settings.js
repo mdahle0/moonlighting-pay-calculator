@@ -159,13 +159,14 @@ const Settings = {
     const vacations = [...(Store.getSettings().vacations || [])].sort((a, b) => a.start.localeCompare(b.start));
     list.innerHTML = vacations.map(v => {
       const days = calendarDaysBetween(parseISO(v.start), parseISO(v.end)) + 1;
+      const length = v.half ? '\u00bd day' : `${days} ${days === 1 ? 'day' : 'days'}`;
       const fmt = (iso) => parseISO(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
       const range = v.start === v.end ? fmt(v.start) : `${fmt(v.start)} – ${fmt(v.end)}`;
       return `
         <div class="vacation-row" data-start="${v.start}" data-end="${v.end}">
           <div>
             <div class="vacation-range">${escapeHtml(range)}</div>
-            <div class="vacation-days muted">${days} ${days === 1 ? 'day' : 'days'}</div>
+            <div class="vacation-days muted">${length}</div>
           </div>
           <button type="button" class="icon-btn vacation-remove" aria-label="Remove this vacation">&times;</button>
         </div>`;
@@ -199,7 +200,9 @@ const Settings = {
       errorEl.style.display = '';
       return;
     }
-    const vacations = [...(Store.getSettings().vacations || [])];
+    // A full range takes over any half days inside it.
+    const vacations = (Store.getSettings().vacations || [])
+      .filter(v => !(v.half && v.start >= start && v.start <= end));
     if (!vacations.some(v => v.start === start && v.end === end)) vacations.push({ start, end });
     Store.updateSettings({ vacations });
     startInput.value = '';

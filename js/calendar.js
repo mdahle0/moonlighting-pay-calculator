@@ -36,11 +36,12 @@ const Calendar = {
     const periods = (Store.getSettings().vacations || [])
       .filter(v => v.end >= yb.start && v.start <= yb.end)
       .slice().sort((a, b) => a.start.localeCompare(b.start));
-    const days = v => Math.round((parseISO(v.end) - parseISO(v.start)) / 86400000) + 1;
+    const days = v => v.half ? 0.5 : Math.round((parseISO(v.end) - parseISO(v.start)) / 86400000) + 1;
+    const dayText = n => n === 0.5 ? '\u00bd day' : `${n} ${n === 1 ? 'day' : 'days'}`;
     // Days inside the year only (a period can poke over either end).
-    const inYear = periods.reduce((s, v) => s + days({
+    const inYear = periods.reduce((s, v) => s + days({ half: v.half,
       start: v.start < yb.start ? yb.start : v.start, end: v.end > yb.end ? yb.end : v.end }), 0);
-    document.getElementById('vacationTotal').textContent = inYear ? `${inYear} ${inYear === 1 ? 'day' : 'days'}` : '';
+    document.getElementById('vacationTotal').textContent = inYear ? dayText(inYear) : '';
 
     // A pay-period year runs across two calendar years, so show the year when the list does.
     const spansYears = periods.length && periods[0].start.slice(0, 4) !== periods[periods.length - 1].end.slice(0, 4);
@@ -49,12 +50,12 @@ const Calendar = {
       const n = days(v);
       const label = v.start === v.end ? fmt(v.start) : `${fmt(v.start)} \u2013 ${fmt(v.end)}`;
       return `<button type="button" class="vac-item${v.end < todayStr ? ' done' : ''}" data-start="${v.start}" ` +
-        `aria-label="${label}, ${n} ${n === 1 ? 'day' : 'days'}${v.end < todayStr ? ', over' : ''}. Show in calendar">` +
-        `<span>${label}</span><span class="vac-days">${n} ${n === 1 ? 'day' : 'days'}</span></button>`;
+        `aria-label="${label}, ${v.half ? 'half day' : dayText(n)}${v.end < todayStr ? ', over' : ''}. Show in calendar">` +
+        `<span>${label}</span><span class="vac-days">${dayText(n)}</span></button>`;
     }).join('');
     const planned = Settings.plannedOffDays();
     const el = document.getElementById('calendarVacations');
-    el.innerHTML = (items || '<p class="muted vac-empty">None logged. Tap a day on the calendar and tick \u201cVacation day\u201d.</p>') +
+    el.innerHTML = (items || '<p class="muted vac-empty">None logged. Tap a day on the calendar and tick \u201cVacation\u201d or \u201cHalf day\u201d.</p>') +
       (planned ? `<p class="muted vac-planned">Plus ${planned} ${planned === 1 ? 'day' : 'days'} off expected, not logged (Settings \u2192 Goals).</p>` : '');
     el.querySelectorAll('.vac-item').forEach(b => b.addEventListener('click', () => {
       this.viewYear = Number(b.dataset.start.slice(0, 4));
@@ -323,42 +324,46 @@ function isFederalHoliday(iso) {
   return !!federalHolidaysForYear(y)[iso] || !!federalHolidaysForYear(y + 1)[iso];
 }
 
-function isVacationDay(iso) {
-  return (Store.getSettings().vacations || []).some(v => iso >= v.start && iso <= v.end);
+// 'full', 'half' or null. A vacation entry is { start, end }; a half day is a
+// one-day entry with half: true.
+function vacationKind(iso) {
+  const hits = (Store.getSettings().vacations || []).filter(v => iso >= v.start && iso <= v.end);
+  if (!hits.length) return null;
+  return hits.some(v => !v.half) ? 'full' : 'half';
 }
 
-// Marks or unmarks one day as vacation (the Vacation list in Settings). Adding
-// joins any ranges the day touches, so Dec 22 + Dec 23 + Dec 24 become a single
-// Dec 22 – Dec 24 entry; unmarking a day in the middle of a range splits it.
-function setVacationDay(iso, on) {
+// Sets one day to 'full', 'half' or null (the Vacation list in Settings). The
+// day is first cut out of any range that holds it (splitting a range if it was
+// in the middle). Full days then join the ranges they touch, so Dec 22 + Dec 23
+// + Dec 24 become a single Dec 22 – Dec 24 entry. Half days stay on their own.
+function setVacationDay(iso, kind) {
   const prev = isoDate(addCalendarDays(parseISO(iso), -1));
   const next = isoDate(addCalendarDays(parseISO(iso), 1));
-  let vacations = (Store.getSettings().vacations || []).map(v => ({ start: v.start, end: v.end }));
-  if (on) {
-    if (isVacationDay(iso)) return;
+  let vacations = [];
+  for (const v of Store.getSettings().vacations || []) {
+    if (iso < v.start || iso > v.end) { vacations.push({ ...v }); continue; }
+    if (v.start < iso) vacations.push({ start: v.start, end: prev });
+    if (v.end > iso) vacations.push({ start: next, end: v.end });
+  }
+  if (kind === 'full') {
     let start = iso, end = iso;
     vacations = vacations.filter(v => {
+      if (v.half) return true;
       if (v.end === prev) { start = v.start; return false; }
       if (v.start === next) { end = v.end; return false; }
       return true;
     });
     vacations.push({ start, end });
-  } else {
-    const out = [];
-    for (const v of vacations) {
-      if (iso < v.start || iso > v.end) { out.push(v); continue; }
-      if (v.start < iso) out.push({ start: v.start, end: prev });
-      if (v.end > iso) out.push({ start: next, end: v.end });
-    }
-    vacations = out;
+  } else if (kind === 'half') {
+    vacations.push({ start: iso, end: iso, half: true });
   }
   vacations.sort((a, b) => a.start.localeCompare(b.start));
   Store.updateSettings({ vacations });
 }
 
 // Days in [startISO, endISO] that count toward pace: vacation days (Settings >
-// Vacation) and federal holidays are always left out, and weekends too when
-// weekdaysOnly is set.
+// Vacation) and federal holidays are always left out, a half day off counts as
+// half a day, and weekends are left out too when weekdaysOnly is set.
 function availableDays(startISO, endISO, weekdaysOnly) {
   if (endISO < startISO) return 0;
   const vacations = Store.getSettings().vacations || [];
@@ -367,8 +372,9 @@ function availableDays(startISO, endISO, weekdaysOnly) {
     if (weekdaysOnly && (d.getDay() === 0 || d.getDay() === 6)) continue;
     const iso = isoDate(d);
     if (isHoliday(iso)) continue;
-    if (vacations.some(v => iso >= v.start && iso <= v.end)) continue;
-    n++;
+    const off = vacations.filter(v => iso >= v.start && iso <= v.end);
+    if (off.some(v => !v.half)) continue;
+    n += off.length ? 0.5 : 1;
   }
   return n;
 }
@@ -522,14 +528,15 @@ function dayMarkerClass(dateISO, paydays, holidays) {
 function dayBadgesHtml(dateISO, paydays, holidays, isFinalPayday) {
   const holidayName = holidays[dateISO];
   const isPayday = paydays.has(dateISO);
-  const onVacation = isVacationDay(dateISO);
-  if (!isPayday && !holidayName && !onVacation) return '';
+  const vacation = vacationKind(dateISO);
+  if (!isPayday && !holidayName && !vacation) return '';
   const holidayEmoji = holidayName ? (HOLIDAY_EMOJI[holidayName] || '🎉') : '';
   return `
     <div class="day-badges">
       ${isPayday ? `<span class="day-badge" title="${isFinalPayday ? 'Last paycheck of the year' : 'Payday'}">${isFinalPayday ? '🏁' : '💵'}</span>` : ''}
       ${holidayName ? `<span class="day-badge" title="${escapeHtml(holidayName)}">${holidayEmoji}</span>` : ''}
-      ${onVacation ? `<span class="day-badge" title="Vacation">🧳</span>` : ''}
+      ${vacation === 'full' ? `<span class="day-badge" title="Vacation">🧳</span>` : ''}
+      ${vacation === 'half' ? `<span class="day-badge half-badge" title="Half day off">½</span>` : ''}
     </div>
   `;
 }
