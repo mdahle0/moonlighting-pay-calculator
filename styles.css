@@ -24,6 +24,8 @@
   --pace-red: rgba(255, 69, 58, 0.6);
   --pace-green-text: #30d158;
   --pace-yellow-text: #ffd60a;
+  --gold: #f5b700;
+  --gold-text: #ffcc33;
   --pace-orange-text: #ff9f0a;
   --pace-red-text: #ff6961;
   color-scheme: dark;
@@ -48,6 +50,8 @@
   --pace-red: rgba(255, 59, 48, 0.65);
   --pace-green-text: #1f8a3b;
   --pace-yellow-text: #8f6b00;
+  --gold: #e8a800;
+  --gold-text: #8a5a00;
   --pace-orange-text: #b35c00;
   --pace-red-text: #d12f26;
   --payday-bg: #e3f6e8;
@@ -275,6 +279,7 @@ body.hide-amounts .money { filter: blur(6px); user-select: none; }
   gap: 1px;
 }
 .day-badge { font-size: 14px; line-height: 1; }
+.half-badge { font-size: 12px; font-weight: 700; color: var(--muted); }
 
 /* Forms */
 .form-row { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
@@ -723,6 +728,8 @@ body.hub-collapsed[data-tab="log"] .profile-row { display: none; }
   background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
   font-size: 14px; font-weight: 600; cursor: pointer;
 }
+.vacation-checks { display: flex; gap: 8px; }
+.vacation-checks .vacation-check { flex: 1; min-width: 0; }
 .vacation-check input { width: 22px; height: 22px; flex-shrink: 0; accent-color: var(--accent); }
 .vacation-check .muted { font-weight: 400; font-size: 12px; }
 
@@ -846,3 +853,12 @@ h3.card-head { display: flex; justify-content: space-between; align-items: cente
 .ask-key-label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
 .ask-key-actions { display: flex; align-items: center; gap: 14px; }
 .ask-key-status { font-size: 12px; margin-top: 8px; }
+
+/* Daily bar: a line at the target, a gold-tinted stretch section past it */
+.daily-track { position: relative; }
+.daily-track .goal-bar-track { position: relative; }
+.daily-stretch-zone { position: absolute; top: 0; bottom: 0; right: 0; background: var(--gold); opacity: 0.22; }
+.daily-track .goal-bar-fill { position: relative; }
+.daily-mark { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--text); opacity: 0.6; border-radius: 1px; }
+.daily-star { color: var(--gold-text); }
+.daily-marks { display: flex; justify-content: space-between; gap: 8px; margin-top: 3px; font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }

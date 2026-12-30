@@ -21,11 +21,13 @@ const ManualEntry = {
     document.getElementById('dayEditorModal').addEventListener('click', (e) => {
       if (e.target.id === 'dayEditorModal') this.closeModal();
     });
-    document.getElementById('dayVacationCheck').addEventListener('change', (e) => {
-      setVacationDay(this.selectedDate, e.target.checked);
-      Settings.renderVacations();
-      this.renderDateStrip();
-      Calendar.render();
+    [['dayVacationCheck', 'full'], ['dayHalfCheck', 'half']].forEach(([id, kind]) => {
+      document.getElementById(id).addEventListener('change', (e) => {
+        setVacationDay(this.selectedDate, e.target.checked ? kind : null);
+        Settings.renderVacations();
+        this.renderDateStrip(); // also unticks the other box
+        Calendar.render();
+      });
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.modalOpen()) this.closeModal();
@@ -116,7 +118,9 @@ const ManualEntry = {
       : 'This pay period:';
     if (this.modalOpen()) {
       document.getElementById('dayEditorTitle').textContent = fmtDateHuman(this.selectedDate, true);
-      document.getElementById('dayVacationCheck').checked = isVacationDay(this.selectedDate);
+      const vacation = vacationKind(this.selectedDate);
+      document.getElementById('dayVacationCheck').checked = vacation === 'full';
+      document.getElementById('dayHalfCheck').checked = vacation === 'half';
     }
     const strip = document.getElementById('manualDateStrip');
     const todayStr = todayISO();
@@ -184,10 +188,36 @@ const ManualEntry = {
     mini.hidden = false;
     // The bar shifts from red to green as today's target fills (not tied to the
     // pay period goal's pace color).
-    mini.innerHTML = d.mode === 'next'
-      ? `<div class="daily-mini-text">Next workday <span class="money">${fmtWhole(d.target)}</span></div>`
-      : `<div class="daily-mini-text${d.hit ? ' status-met' : ''}">Today <span class="money">${fmtWhole(d.earned)} / ${fmtWhole(d.target)}</span>${d.hit ? ' \u2713' : ''}</div>
-         <div class="goal-bar-track"><div class="goal-bar-fill" style="width:${d.pct}%;background:${Dashboard.progressColor(d.pct, d.hit)}"></div></div>`;
+    // With two amounts they sit under the bar (target left, stretch right) so
+    // neither gets cut off on a phone; with one it stays in the line above.
+    const two = d.target != null && d.stretch != null;
+    const star = d.stretch != null ? `<span class="daily-star money">\u2605 ${fmtWhole(d.stretch)}</span>` : '';
+    const goal = d.target != null ? `<span class="money">${fmtWhole(d.target)}</span>` : '';
+    const labels = two
+      ? `<div class="daily-marks"><span>Target ${goal}${d.hit ? ' \u2713' : ''}</span>${star}</div>` : '';
+    if (d.mode === 'next') {
+      mini.innerHTML = two
+        ? `<div class="daily-mini-text">Next workday</div>${labels}`
+        : `<div class="daily-mini-text">Next workday ${goal || star}</div>`;
+      return;
+    }
+    // The bar runs to the stretch amount (or the target when there's only one).
+    // A line marks the target, with the stretch section tinted gold past it.
+    const top = d.stretch != null ? d.stretch : d.target;
+    const first = d.target != null ? d.target : d.stretch;
+    const width = top > 0 ? Math.min(100, d.earned / top * 100) : 100;
+    const color = d.stretchHit ? 'var(--gold)'
+      : d.hit ? 'var(--success)'
+      : Dashboard.progressColor(first > 0 ? Math.min(99, d.earned / first * 100) : 99, false);
+    const mark = two ? d.target / d.stretch * 100 : null;
+    const line = two ? `Today <span class="money">${fmtWhole(d.earned)}</span>`
+      : `Today <span class="money">${fmtWhole(d.earned)} /</span> ${goal || star}${d.hit ? ' \u2713' : ''}`;
+    mini.innerHTML = `<div class="daily-mini-text${d.hit ? ' status-met' : ''}">${line}</div>
+      <div class="daily-track">
+        <div class="goal-bar-track">${two ? `<div class="daily-stretch-zone" style="left:${mark}%"></div>` : ''}
+          <div class="goal-bar-fill" style="width:${width}%;background:${color}"></div></div>
+        ${two ? `<div class="daily-mark" style="left:${mark}%"></div>` : ''}
+      </div>${labels}`;
   },
 
   renderGrid() {

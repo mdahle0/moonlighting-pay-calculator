@@ -98,7 +98,8 @@
             <li><span class="pace-key-swatch status-red"></span><span>Red: more than 20% above the daily pace you need, or no days left</span></li>
             <li><span class="pace-key-swatch status-early"></span><span>Blue: too early to tell</span></li>
           </ul>
-          <p class="muted">Pace is your goal split evenly over the days that count. Today counts as unfinished until your end-of-day time in Settings. Vacation days and federal holidays aren&rsquo;t counted. The daily target bar uses the same colors and turns solid green once you earn today&rsquo;s share.</p>
+          <p class="muted">Pace is your goal split evenly over the days that count. Today counts as unfinished until your end-of-day time in Settings. Vacation days and federal holidays aren&rsquo;t counted, and a half day off counts as half.</p>
+          <p class="muted">The daily bar can show two amounts: what your pay period goal needs today and what keeps your annual pace. The smaller one is your target (green &#10003;) and the larger is your stretch (gold &#9733;).</p>
         </div>
       </section>
 
@@ -416,10 +417,16 @@
         <h3 id="dayEditorTitle">Edit day</h3>
         <button type="button" id="dayEditorClose" class="icon-btn" aria-label="Close">&times;</button>
       </div>
-      <label class="vacation-check">
-        <input type="checkbox" id="dayVacationCheck" />
-        <span>🧳 Vacation day <span class="muted">· not in pace</span></span>
-      </label>
+      <div class="vacation-checks">
+        <label class="vacation-check">
+          <input type="checkbox" id="dayVacationCheck" />
+          <span>🧳 Vacation</span>
+        </label>
+        <label class="vacation-check">
+          <input type="checkbox" id="dayHalfCheck" />
+          <span>½ Half day</span>
+        </label>
+      </div>
       <div id="dayEditorBody"></div>
       <button type="button" id="dayEditorDone" class="primary-btn day-editor-done">Done</button>
     </div>
