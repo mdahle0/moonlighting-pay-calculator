@@ -42,6 +42,7 @@
       <button class="tab-btn" data-tab="paychecks">Pay history</button>
       <button class="tab-btn" data-tab="stats">Stats</button>
       <button class="tab-btn" data-tab="settings">Settings</button>
+      <button class="tab-btn" data-tab="tracker" id="trackerTabBtn" hidden>Study tracker</button>
     </nav>
 
     <div class="profile-row">
@@ -385,6 +386,65 @@
           </div>
           <div id="askKeyStatus" class="muted ask-key-status"></div>
         </details>
+
+        <div class="admin-area">
+          <button type="button" id="adminBtn" class="secondary-btn">Admin</button>
+          <form id="adminForm" class="admin-form" hidden>
+            <input type="password" id="adminPassword" placeholder="Password" aria-label="Admin password" autocomplete="off" />
+            <button type="submit" class="primary-btn">Unlock</button>
+            <button type="button" id="adminReset" class="link-btn">Forgot it? Reset to the original password</button>
+            <div id="adminError" class="muted" role="status"></div>
+          </form>
+        </div>
+      </section>
+
+      <section id="tab-tracker" class="tab-panel">
+        <h2>Study tracker</h2>
+        <p class="muted">Saved on this device only, and kept apart from your pay data.</p>
+        <label class="tracker-site" id="trackerSiteRow">Site
+          <select id="trackerSite"></select>
+        </label>
+
+        <div class="calendar-header">
+          <button id="trackerPrev" class="icon-btn" aria-label="Previous month">&#8249;</button>
+          <h2 id="trackerMonthLabel"></h2>
+          <button id="trackerNext" class="icon-btn" aria-label="Next month">&#8250;</button>
+        </div>
+        <div class="weekday-row">
+          <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+        </div>
+        <div id="trackerGrid" class="calendar-grid"></div>
+        <p class="muted tracker-key"><span class="tracker-site-dot"></span> Entire site filled in. Amounts are all radiologists together.</p>
+
+        <div class="card">
+          <div class="tracker-ranges">
+            <button type="button" class="tracker-who" data-tracker-range="day">Day</button>
+            <button type="button" class="tracker-who" data-tracker-range="week">Week</button>
+            <button type="button" class="tracker-who" data-tracker-range="month">Month</button>
+          </div>
+          <h3 id="trackerRangeLabel"></h3>
+          <div id="trackerStats"></div>
+        </div>
+
+        <div class="card">
+          <h3>Average by day of the week</h3>
+          <div id="trackerWeekdays"></div>
+        </div>
+
+        <div class="card">
+          <button type="button" id="trackerExport" class="primary-btn">Export to Excel</button>
+          <div id="trackerExportStatus" class="muted" role="status"></div>
+        </div>
+
+        <details class="card collapsible">
+          <summary><h3>Password &amp; lock</h3></summary>
+          <form id="trackerPasswordForm" class="admin-form">
+            <input type="password" id="trackerNewPassword" placeholder="New password" aria-label="New password" autocomplete="off" />
+            <button type="submit" class="secondary-btn">Change password</button>
+            <div id="trackerPasswordStatus" class="muted" role="status"></div>
+          </form>
+          <button type="button" id="trackerLock" class="link-btn">Lock and hide this tab</button>
+        </details>
       </section>
     </main>
   </div>
@@ -429,6 +489,21 @@
       </div>
       <div id="dayEditorBody"></div>
       <button type="button" id="dayEditorDone" class="primary-btn day-editor-done">Done</button>
+    </div>
+  </div>
+
+  <div id="trackerModal" class="modal-overlay">
+    <div class="modal day-editor">
+      <div class="modal-header">
+        <h3 id="trackerDayTitle"></h3>
+        <button type="button" id="trackerClose" class="icon-btn" aria-label="Close">&times;</button>
+      </div>
+      <div id="trackerWhoTabs" class="tracker-tabs" role="tablist"></div>
+      <div id="trackerRename" class="tracker-rename"></div>
+      <p class="muted" id="trackerDayNote"></p>
+      <div id="trackerExamGrid"></div>
+      <div id="trackerDayTotal" class="day-add-total"></div>
+      <button type="button" id="trackerDone" class="primary-btn day-editor-done">Done</button>
     </div>
   </div>
 
@@ -481,6 +556,7 @@
   <script src="js/local-parser.js"></script>
   <script src="js/chat.js"></script>
   <script src="js/settings.js"></script>
+  <script src="js/study-tracker.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
