@@ -862,3 +862,61 @@ h3.card-head { display: flex; justify-content: space-between; align-items: cente
 .daily-mark { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--text); opacity: 0.6; border-radius: 1px; }
 .daily-star { color: var(--gold-text); }
 .daily-marks { display: flex; justify-content: space-between; gap: 8px; margin-top: 3px; font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+
+/* Study tracker (Settings > Admin) */
+.tab-btn[hidden] { display: none; }
+/* Six tabs have to fit a phone. */
+#tabbar.has-tracker { padding-left: 8px; padding-right: 8px; }
+#tabbar.has-tracker .tab-btn { padding: 6px 1px; font-size: 12px; line-height: 1.2; min-width: 0; white-space: normal; }
+.admin-area { margin: 16px 0 60px; text-align: center; }
+.admin-form { display: flex; flex-direction: column; gap: 8px; align-items: stretch; margin: 10px 0; }
+.admin-form .link-btn { align-self: center; }
+.tracker-site { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+.tracker-key { margin: 6px 0 12px; }
+.tracker-site-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+.day-badges .tracker-site-dot { margin: 2px; }
+#trackerGrid button.day-cell { font-family: inherit; color: var(--text); text-align: left; align-items: stretch; min-width: 0; }
+#trackerGrid .day-cell.selected { box-shadow: inset 0 0 0 2px var(--muted); }
+.tracker-tabs, .tracker-ranges { display: flex; gap: 4px; margin-bottom: 8px; }
+/* Five names don't fit one line on a phone: three, then two. */
+.tracker-tabs { flex-wrap: wrap; }
+.tracker-who {
+  flex: 1; min-width: 0; min-height: 40px; padding: 4px 1px;
+  font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1.2;
+  overflow-wrap: anywhere; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text);
+}
+.tracker-who.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tracker-rename { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-bottom: 8px; }
+.tracker-rename input { flex: 1; min-width: 0; }
+.tracker-readonly { width: 122px; flex-shrink: 0; text-align: center; font-weight: 600; font-size: 13px; }
+#trackerExamGrid .exam-grid-row { min-height: 40px; }
+#trackerExamGrid .exam-grid-count { width: 36px; }
+.tracker-table-wrap { overflow-x: auto; margin: 10px -8px 0; }
+.tracker-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.tracker-table th, .tracker-table td { padding: 5px 3px; border-bottom: 1px solid var(--border); text-align: right; vertical-align: top; }
+.tracker-table thead th { font-weight: 600; color: var(--muted); max-width: 56px; overflow-wrap: anywhere; vertical-align: bottom; }
+.tracker-table th:first-child {
+  text-align: left; position: sticky; left: 0; background: var(--surface);
+  padding-left: 8px; min-width: 46px; max-width: 78px;
+}
+.tracker-table td b { display: block; font-size: 12px; }
+.tracker-table td span { color: var(--muted); white-space: nowrap; }
+.tracker-table td.tracker-zero { color: var(--muted); }
+.tracker-table tr.tracker-total th, .tracker-table tr.tracker-total td { font-weight: 700; border-bottom: none; }
+.tracker-subhead { font-size: 13px; margin: 14px 0 0; }
+.tracker-split td, .tracker-split th { font-size: 12px; }
+.tracker-split th:first-child { max-width: 96px; }
+.tracker-split td.money { white-space: nowrap; color: var(--text); }
+.tracker-warn { font-size: 13px; color: var(--pace-orange-text); }
+.tracker-table th small { display: block; font-weight: 400; font-size: 10px; color: var(--muted); }
+.tracker-table td b.money { font-size: 11px; white-space: nowrap; }
+
+.tracker-tabs .tracker-who { flex: 1 0 30%; }
+/* Eight columns: tighter, so Site and Else stay on a phone screen. */
+.tracker-table.dense th, .tracker-table.dense td { padding-left: 1px; padding-right: 1px; font-size: 10px; }
+.tracker-table.dense th:first-child { padding-left: 6px; min-width: 36px; max-width: 60px; overflow-wrap: anywhere; }
+.tracker-table.dense td b, .tracker-table.dense td b.money { font-size: 11px; }
+.tracker-table-wrap { margin-left: -12px; margin-right: -12px; }
+/* The display rules above would otherwise override the hidden attribute. */
+.admin-form[hidden], .tracker-site[hidden] { display: none; }

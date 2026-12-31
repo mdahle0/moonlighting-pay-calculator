@@ -64,6 +64,7 @@ function startApp() {
       document.body.dataset.tab = btn.dataset.tab;
       document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
       Ask.refresh();
+      if (btn.dataset.tab === 'tracker') Tracker.render();
     });
   });
 
@@ -74,6 +75,7 @@ function startApp() {
   Chat.init();
   Ask.init();
   Settings.init();
+  Tracker.init();
   WhatsNew.init();
 }
 
