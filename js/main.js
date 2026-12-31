@@ -64,7 +64,7 @@ function startApp() {
       document.body.dataset.tab = btn.dataset.tab;
       document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
       Ask.refresh();
-      if (btn.dataset.tab === 'tracker') Tracker.render();
+      if (btn.dataset.tab === 'tracker') Tracker.openToday();
     });
   });
 

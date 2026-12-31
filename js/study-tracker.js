@@ -137,6 +137,15 @@ const Tracker = {
     window.scrollTo(0, 0);
   },
 
+  // Tapping the Tracker tab goes straight to logging today.
+  openToday() {
+    if (!this.data.unlocked || !this.group()) return;
+    const today = todayISO();
+    const d = parseISO(today);
+    this.view = { y: d.getFullYear(), m: d.getMonth() };
+    this.openDay(today);
+  },
+
   // ---- Sites and rates ---------------------------------------------------
   // One choice per rate group, the way "Log a day" groups sites.
   groups() {
@@ -453,7 +462,8 @@ const Tracker = {
   // ---- Day window --------------------------------------------------------
   openDay(iso) {
     this.selected = iso;
-    this.who = 'me';
+    // Radiologist 1 fills itself in, so entry starts at the second.
+    this.who = 'r2';
     this.renaming = false;
     document.getElementById('trackerModal').classList.add('open');
     document.querySelector('#trackerModal .modal').scrollTop = 0;

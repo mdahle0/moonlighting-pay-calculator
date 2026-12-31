@@ -920,3 +920,14 @@ h3.card-head { display: flex; justify-content: space-between; align-items: cente
 .tracker-table-wrap { margin-left: -12px; margin-right: -12px; }
 /* The display rules above would otherwise override the hidden attribute. */
 .admin-form[hidden], .tracker-site[hidden] { display: none; }
+
+/* iPhone zoom: two quick taps (the +/- buttons) must not zoom the page. Pinch
+   zoom still works. */
+html { touch-action: manipulation; }
+/* iOS also zooms in on any focused box with text under 16px, and a home-screen
+   app stays zoomed afterwards. iOS only, so other screens keep their sizes. */
+@supports (-webkit-touch-callout: none) {
+  input, select, textarea { font-size: 16px !important; }
+  /* Two digits still fit the usual box once its side padding is gone. */
+  .exam-grid-count { padding-left: 0; padding-right: 0; }
+}
